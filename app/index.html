@@ -1149,7 +1149,7 @@ body{
 <div class="page active" id="page-start">
   <div class="hero">
     <div class="hero-inner">
-      <div class="hero-eyebrow" id="heroDate">Saison 2026 · Wuppertal</div>
+      <div class="hero-eyebrow" id="heroDate">Saison <span class="akt-jahr">2026</span></div>
       <h1 class="serif">Heute im Garten</h1>
       <div class="sub" id="heroSub">Am Waldrand · 14 Beete</div>
     </div>
@@ -1187,7 +1187,7 @@ body{
   </div>
   <div id="planWrap"></div>
 </div></div>
-<div class="page" id="page-kalender"><div class="wrap" style="padding-top:28px"><div class="sec-head"><div><div class="sec-title">Anbaukalender 2026</div><div class="sec-sub" id="kalSub">Phasen im Jahresverlauf · Monat anklicken für Aufgaben</div></div></div><div id="kalWrap"></div></div></div>
+<div class="page" id="page-kalender"><div class="wrap" style="padding-top:28px"><div class="sec-head"><div><div class="sec-title">Anbaukalender <span class="akt-jahr">2026</span></div><div class="sec-sub" id="kalSub">Phasen im Jahresverlauf · Monat anklicken für Aufgaben</div></div></div><div id="kalWrap"></div></div></div>
 <div class="page" id="page-pflege"><div class="wrap" style="padding-top:28px"><div class="sec-head"><div><div class="sec-title">Pflegeplan</div><div class="sec-sub" id="pflegeSub">Was jetzt zu tun ist</div></div></div><div id="pflegeWrap"></div></div></div>
 <div class="page" id="page-planung"><div class="wrap" style="padding-top:28px"><div class="sec-head"><div><div class="sec-title">Fruchtfolge-Planung</div><div class="sec-sub">Mehrjahresplan · keine Pflanzenfamilie zweimal hintereinander am selben Platz</div></div></div><div id="planWrapJ"></div></div></div>
 
@@ -1407,7 +1407,7 @@ let BEETPROFILE = {
    ════════════════════════════════════════════════════════ */
 const STORE_KEY = 'gartenapp_v4';
 // Sichtbare Versionsnummer (Cloud-Menü + Konsole) – zum Prüfen, ob ein Gerät den neuen Stand lädt
-const APP_VERSION = 'Version 11.12.2026-1';
+const APP_VERSION = 'Version 12.12.2026-1';
 // TEMPORÄR AUS: Bezahlfunktion (Abo-Menü, Upgrade-Modal, Checkout, Promo-Code) ist
 // vollständig ausgeblendet. Zum Wiedereinschalten genügt `true` – der komplette Code
 // bleibt erhalten, es wird nichts gelöscht. Achtung: Die KI-Limits werden serverseitig
@@ -1457,13 +1457,37 @@ function migriere(s){
       // Salat in Beet 5 wurde erst Ende Mai gesetzt → nicht schon im Juni "erntereif"
       if(k.art==='salat' && b.id===5 && (k.von||0)<5) k.von = 5;
     });
-    // Mehrjahres-Plan: Saison 2026 = aktuelle Kulturen
+    // Mehrjahres-Plan: beet.kulturen ist die Live-Ansicht der Saison b.saison, beet.plan[jahr]
+    // der Plan je Jahr. Altbestand ohne b.saison stammt aus 2026 (Start von Hortini).
     if(!b.plan) b.plan = {};
-    if(!b.plan['2026']) b.plan['2026'] = b.kulturen || [];
+    saisonWechsel(b);
     // M1: Beet-Profil ans Beet binden (entkoppelt von der festen ID-Tabelle BEET_PROFIL_STD).
     // Materialisiert genau den heute angezeigten Wert → für den Nutzer sichtbar keine Änderung.
     if(!b.profil) b.profil = Object.assign({}, beetProfil(b));
   });
+}
+// M7: Jahreswechsel je Beet. Die laufende Saison folgt dem Kalenderjahr. Läuft ein Beet noch
+// in einer früheren Saison, bleibt deren Stand in plan[altesJahr] erhalten und die Live-Ansicht
+// übernimmt den Plan des neuen Jahres. Ist für das neue Jahr nichts geplant, ziehen nur
+// Kulturen über den Jahreswechsel mit, die ihn überdauern (bis < von, z. B. Feldsalat,
+// Knoblauch, Grünkohl). Je Beet statt global, damit ein Cloud-Abgleich mit einem Gerät,
+// das noch nicht umgestellt hat, kein Beet in der falschen Saison stehen lässt.
+// Läuft vor AKT_JAHR (lade() wird früher aufgerufen), daher das Jahr direkt aus dem Datum.
+function saisonWechsel(b){
+  const jetzt = new Date().getFullYear();
+  const alt = +b.saison || 2026;
+  if(!b.plan) b.plan = {};
+  if(!b.plan[String(alt)]) b.plan[String(alt)] = b.kulturen || [];
+  if(alt >= jetzt){ if(!b.saison) b.saison = alt; return; }  // gleiche Saison (oder Geräteuhr zurück): nichts tun
+  if(Array.isArray(b.kulturen)) b.plan[String(alt)] = b.kulturen;   // Stand der alten Saison sichern
+  const geplant = Array.isArray(b.plan[String(jetzt)]) ? b.plan[String(jetzt)].slice() : [];
+  (b.kulturen||[]).forEach(k=>{
+    if(k && +k.bis < +k.von && !geplant.some(g=>g.art===k.art)) geplant.unshift(Object.assign({}, k, {von:1}));
+  });
+  b.plan[String(jetzt)] = geplant;
+  b.kulturen = geplant;
+  b.saison = jetzt;
+  delete b.phaseKI;
 }
 // Zugriff auf die Garten-Stammdaten (legt bei Bedarf Default an). Ab Schritt 2 in den Ansichten genutzt.
 function garten(){ return state.garten || (state.garten = JSON.parse(JSON.stringify(GARTEN_STD))); }
@@ -1494,7 +1518,7 @@ function getPlan(beet, jahr){
 function setPlan(beet, jahr, kulturen){
   if(!beet.plan) beet.plan = {};
   beet.plan[jahr] = kulturen;
-  if(jahr===2026 || jahr==='2026') beet.kulturen = kulturen; // Live-Ansichten synchron halten
+  if(String(jahr)===String(AKT_JAHR)){ beet.kulturen = kulturen; beet.saison = AKT_JAHR; } // Live-Ansichten synchron halten
 }
 // Beet-weise Änderungserkennung: nur wirklich geänderte Beete bekommen einen neuen
 // Zeitstempel (_upd). Der Cloud-Abgleich kann so Beet für Beet zusammenführen,
@@ -1533,6 +1557,7 @@ snapBeete(); // Ausgangszustand nach dem Laden festhalten (verhindert Schein-Än
 const HEUTE = new Date(); // 2026-06-04 laut System
 const AKT_MONAT = HEUTE.getMonth()+1;
 const AKT_JAHR = HEUTE.getFullYear();
+document.querySelectorAll('.akt-jahr').forEach(e=>{ e.textContent = AKT_JAHR; });
 const MONATE_LANG = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
 
 function aktuelleKultur(beet){
@@ -1713,6 +1738,7 @@ function addBeet(){
     id: newId,
     name: 'Beet ' + newId,
     kulturen: [],
+    saison: AKT_JAHR,
     // Ohne Konto angelegt: Die Zählung startet bei einem leeren Garten, die ID kollidiert
     // also fast sicher mit einem Beet im späteren Cloud-Garten. Das Kennzeichen sorgt
     // dafür, dass beim ersten Abgleich umnummeriert statt verdrängt wird.
@@ -2121,7 +2147,7 @@ function wzGartenAnlegen(beetAnzahl){
   for(let i=1; i<=beetAnzahl; i++){
     // Ohne Konto: siehe addBeet – der Coach vergibt immer IDs ab 1 und kollidiert damit
     // zwangsläufig mit einem bestehenden Cloud-Garten.
-    state.beete.push({id:i, name:'Beet '+i, kulturen:[], ...(cloudUser ? {} : { _gast: 1 })});
+    state.beete.push({id:i, name:'Beet '+i, kulturen:[], saison:AKT_JAHR, ...(cloudUser ? {} : { _gast: 1 })});
     BEETPROFILE[i] = {sonne:'voll', anbau:'freiland', schnecke:'mittel'};
   }
   state.beetprofile = JSON.parse(JSON.stringify(BEETPROFILE));
@@ -3711,7 +3737,7 @@ function renderBib(){
 /* ════════════════════════════════════════════════════════
    PLANUNG · Fruchtfolge über mehrere Jahre
    ════════════════════════════════════════════════════════ */
-let planJahr = 2027; // Planungsjahr (Live-Saison ist 2026)
+let planJahr = AKT_JAHR + 1; // Planungsjahr (Live-Saison ist AKT_JAHR)
 
 // Empfohlene Folgekulturen je Pflanzenfamilie (andere Familie = gute Rotation)
 const ROTATION_NACH = {
@@ -3841,7 +3867,7 @@ function removePlanKultur(bedId, jahr, idx){
   speichern(); renderPlanung();
 }
 function autoRotation(jahr){
-  if(jahr<=2026) return;
+  if(jahr<=AKT_JAHR) return;
   if(!confirm('Plan für '+jahr+' neu & abwechslungsreich verteilen? Bestehende Planung für '+jahr+' wird ersetzt.')) return;
   const benutzt = {}; // art → wie oft schon vergeben (Vielfalt-Zähler)
   state.beete.forEach(b=>{
@@ -3863,7 +3889,7 @@ function autoRotation(jahr){
   speichern(); renderPlanung();
 }
 function leereJahr(jahr){
-  if(jahr<=2026) return;
+  if(jahr<=AKT_JAHR) return;
   if(!confirm('Gesamte Planung für '+jahr+' löschen?')) return;
   state.beete.forEach(b=>setPlan(b, jahr, []));
   planKiBegruendung='';
@@ -3887,7 +3913,7 @@ function togglePlanner(){
   plannerOffen = !plannerOffen;
   if(plannerOffen){
     plannerStep = 1;                       // immer mit der Wunschliste starten
-    if(planWunsch.size===0) angebauteArten(2026).forEach(a=>planWunsch.add(a));
+    if(planWunsch.size===0) angebauteArten(planJahr-1).forEach(a=>planWunsch.add(a));
   }
   renderPlanung();
 }
@@ -3917,7 +3943,7 @@ function removeFix(jahr, bid){
 }
 
 function wishlistPanelHtml(jahr){
-  const angebaut2026 = angebauteArten(2026);
+  const angebautVorjahr = angebauteArten(jahr-1);
   const kiVerfuegbar = !!cloudUser;
   const fixes = getFix(jahr);
 
@@ -3929,7 +3955,7 @@ function wishlistPanelHtml(jahr){
   Object.keys(KATALOG).forEach(art=>{
     const k=KATALOG[art];
     const on = planWunsch.has(art);
-    const neu = !angebaut2026.has(art);
+    const neu = !angebautVorjahr.has(art);
     h += `<div class="wish${on?' on':''}" onclick="toggleWunsch('${art}')">${k.emoji} ${esc(k.name)}${neu?'<span class="neu">neu</span>':''}</div>`;
   });
   h += '</div>';
@@ -4071,17 +4097,17 @@ In "kulturen" die SCHLÜSSEL aus der Wunschliste verwenden; in "begruendung"/"hi
 function renderPlanung(){
   const jahr = planJahr;
   let h = `<div class="plan-year">
-    <button class="py-btn" onclick="setPlanJahr(${jahr-1})" ${jahr<=2026?'disabled':''}>‹ ${jahr-1}</button>
-    <div class="py-now"><b>${jahr}</b><span>${jahr===2026?'aktuelle Saison':'Planung'}</span></div>
+    <button class="py-btn" onclick="setPlanJahr(${jahr-1})" ${jahr<=AKT_JAHR?'disabled':''}>‹ ${jahr-1}</button>
+    <div class="py-now"><b>${jahr}</b><span>${jahr===AKT_JAHR?'aktuelle Saison':'Planung'}</span></div>
     <button class="py-btn" onclick="setPlanJahr(${jahr+1})">${jahr+1} ›</button>
   </div>`;
 
-  if(plannerOffen && jahr>2026){
+  if(plannerOffen && jahr>AKT_JAHR){
     // ── WIZARD ──
     if(plannerStep===2){ h += resultPanelHtml(jahr); h += planStripsHtml(jahr); }
     else               { h += wishlistPanelHtml(jahr); }   // Schritt 1 = nur Wunschliste
   } else {
-    if(jahr>2026){
+    if(jahr>AKT_JAHR){
       h += `<div class="auto-row">
         <button class="auto-btn" onclick="togglePlanner()">Mit Wunschliste planen (KI)</button>
         <button class="auto-btn" style="background:var(--earth)" onclick="autoRotation(${jahr})">Auto-Rotation</button>
@@ -4135,7 +4161,7 @@ function planStripsHtml(jahr){
     if(nh.schlecht.length) info += `<div class="pl-nb bad">Ungünstige Nachbarn: ${esc(nh.schlecht.join(', '))}</div>`;
     if(nh.gut.length)      info += `<div class="pl-nb good">Gute Nachbarn: ${esc(nh.gut.join(', '))}</div>`;
 
-    if(jahr>2026){
+    if(jahr>AKT_JAHR){
       const sugg = (prevFam && ROTATION_NACH[prevFam]) ? ROTATION_NACH[prevFam] : ['salat','bohnen','tomate'];
       const liste = sugg.filter(art=>familieVon(art)!==prevFam && !cur.some(c=>c.art===art)).slice(0,4);
       if(liste.length){
@@ -4148,7 +4174,7 @@ function planStripsHtml(jahr){
       }
     }
 
-    // Universelles Hinzufügen (alle Jahre, auch laufende Saison 2026)
+    // Universelles Hinzufügen (alle Jahre, auch die laufende Saison)
     info += `<div class="pl-addrow">
       <select id="pladd-${b.id}">${Object.keys(KATALOG).map(a=>`<option value="${a}">${esc(KATALOG[a].name)}</option>`).join('')}</select>
       <button class="pl-add" onclick="event.stopPropagation();addPlanKulturSel(${b.id},${jahr})">+ hinzufügen</button>
