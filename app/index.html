@@ -1407,7 +1407,7 @@ let BEETPROFILE = {
    ════════════════════════════════════════════════════════ */
 const STORE_KEY = 'gartenapp_v4';
 // Sichtbare Versionsnummer (Cloud-Menü + Konsole) – zum Prüfen, ob ein Gerät den neuen Stand lädt
-const APP_VERSION = 'Version 12.12.2026-2';
+const APP_VERSION = 'Version 12.12.2026-3';
 // TEMPORÄR AUS: Bezahlfunktion (Abo-Menü, Upgrade-Modal, Checkout, Promo-Code) ist
 // vollständig ausgeblendet. Zum Wiedereinschalten genügt `true` – der komplette Code
 // bleibt erhalten, es wird nichts gelöscht. Achtung: Die KI-Limits werden serverseitig
@@ -3278,7 +3278,9 @@ async function bucketAufraeumen(){
   const ref = bucketReferenzen();
   const { data:files, error } = await bucketListe(cloudUser.id);
   if(error){ alert('Konnte den Speicher nicht lesen: '+error.message); return; }
-  const orphans = (files||[]).map(f=>cloudUser.id+'/'+f.name).filter(p=>!ref.has(p));
+  // Nur Dateien direkt im Nutzerordner. Unterordner (Eintrag ohne id) wie anzucht-timer/,
+  // in dem der Anzucht-Timer seine Sicherung ablegt, gehören nicht zu den Beetfotos.
+  const orphans = (files||[]).filter(f=>f && f.id).map(f=>cloudUser.id+'/'+f.name).filter(p=>!ref.has(p));
   if(!orphans.length){ alert('Nichts aufzuräumen – keine verwaisten Foto-Dateien gefunden.'); return; }
   if(!confirm(orphans.length+' verwaiste Foto-Datei(en) gefunden, die zu keinem Beet mehr gehören. Endgültig löschen?')) return;
   const { error:delErr } = await bucketLoeschen(orphans);
