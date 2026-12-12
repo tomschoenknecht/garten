@@ -1407,7 +1407,7 @@ let BEETPROFILE = {
    ════════════════════════════════════════════════════════ */
 const STORE_KEY = 'gartenapp_v4';
 // Sichtbare Versionsnummer (Cloud-Menü + Konsole) – zum Prüfen, ob ein Gerät den neuen Stand lädt
-const APP_VERSION = 'Version 12.12.2026-1';
+const APP_VERSION = 'Version 12.12.2026-2';
 // TEMPORÄR AUS: Bezahlfunktion (Abo-Menü, Upgrade-Modal, Checkout, Promo-Code) ist
 // vollständig ausgeblendet. Zum Wiedereinschalten genügt `true` – der komplette Code
 // bleibt erhalten, es wird nichts gelöscht. Achtung: Die KI-Limits werden serverseitig
@@ -3896,6 +3896,25 @@ function leereJahr(jahr){
   speichern(); renderPlanung();
 }
 function setPlanJahr(j){ planJahr = j; renderPlanung(); }
+// Aussaatplan für den Anzucht-Timer: die Planung eines Jahres als Datei (Format
+// hortini-aussaatplan, Version 1). Der Timer rechnet daraus rückwärts, wann was gesät wird.
+function aussaatplanExport(jahr){
+  const beete = (state.beete||[]).map(b=>({
+    id: b.id, name: b.name || ('Beet '+b.id),
+    kulturen: getPlan(b, jahr).filter(k=>k && KATALOG[k.art]).map(k=>{
+      const kat = KATALOG[k.art];
+      return { art:k.art, name:kat.name, von:k.von, bis:k.bis, voranzucht:kat.voranzucht || null };
+    })
+  })).filter(b=>b.kulturen.length);
+  if(!beete.length){ alert('Für '+jahr+' ist noch nichts geplant. Plane zuerst die Beete, dann kann der Anzucht-Timer daraus den Aussaatplan rechnen.'); return; }
+  const daten = { format:'hortini-aussaatplan', version:1, jahr, erstellt:new Date().toISOString(),
+    garten:{ ort:(state.garten && state.garten.ort) || '' }, beete };
+  const blob = new Blob([JSON.stringify(daten)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'Hortini-Aussaatplan-'+jahr+'.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+}
 
 /* ── Interaktiver Hybrid-Planer (Wunschliste + KI) ── */
 let plannerOffen = false;
@@ -4100,7 +4119,8 @@ function renderPlanung(){
     <button class="py-btn" onclick="setPlanJahr(${jahr-1})" ${jahr<=AKT_JAHR?'disabled':''}>‹ ${jahr-1}</button>
     <div class="py-now"><b>${jahr}</b><span>${jahr===AKT_JAHR?'aktuelle Saison':'Planung'}</span></div>
     <button class="py-btn" onclick="setPlanJahr(${jahr+1})">${jahr+1} ›</button>
-  </div>`;
+  </div>
+  <div style="text-align:center;margin:-4px 0 12px"><button class="btn btn-ghost" style="font-size:13px;padding:8px 14px" onclick="aussaatplanExport(${jahr})">Aussaatplan ${jahr} für den Anzucht-Timer</button></div>`;
 
   if(plannerOffen && jahr>AKT_JAHR){
     // ── WIZARD ──
