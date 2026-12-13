@@ -1421,7 +1421,7 @@ let BEETPROFILE = {
    ════════════════════════════════════════════════════════ */
 const STORE_KEY = 'gartenapp_v4';
 // Sichtbare Versionsnummer (Cloud-Menü + Konsole) – zum Prüfen, ob ein Gerät den neuen Stand lädt
-const APP_VERSION = 'Version 13.12.2026-1';
+const APP_VERSION = 'Version 14.12.2026-1';
 // TEMPORÄR AUS: Bezahlfunktion (Abo-Menü, Upgrade-Modal, Checkout, Promo-Code) ist
 // vollständig ausgeblendet. Zum Wiedereinschalten genügt `true` – der komplette Code
 // bleibt erhalten, es wird nichts gelöscht. Achtung: Die KI-Limits werden serverseitig
@@ -1481,11 +1481,29 @@ function migriere(s){
     // Mehrjahres-Plan: beet.kulturen ist die Live-Ansicht der Saison b.saison, beet.plan[jahr]
     // der Plan je Jahr. Altbestand ohne b.saison stammt aus 2026 (Start von Hortini).
     if(!b.plan) b.plan = {};
+    altenSaisonStandNachholen(b);
     saisonWechsel(b);
     // M1: Beet-Profil ans Beet binden (entkoppelt von der festen ID-Tabelle BEET_PROFIL_STD).
     // Materialisiert genau den heute angezeigten Wert → für den Nutzer sichtbar keine Änderung.
     if(!b.profil) b.profil = Object.assign({}, beetProfil(b));
   });
+}
+// Nachholer für Beete, die vor Einführung von saisonSeit schon gewechselt haben:
+// Dort stehen noch Notizen und ein Beetfoto aus dem alten Jahr. Der Saisonbeginn wird
+// auf den 1. Januar der laufenden Saison gesetzt – damit fallen ältere Fotos von der
+// Beetkarte. Die Notizen werden nur dann archiviert, wenn ihr Datumsstempel aus der
+// KI-Analyse ("🤖 14.12.2026: …") vor diesem Tag liegt; selbst geschriebene Notizen
+// ohne Stempel bleiben unangetastet, weil sich ihr Alter nicht feststellen lässt.
+function altenSaisonStandNachholen(b){
+  if(b.saisonSeit) return;
+  const jahr = +b.saison || 0;
+  if(!jahr) return;                       // nie gewechselt: nichts nachzuholen
+  b.saisonSeit = new Date(jahr, 0, 1).getTime();
+  const stand = String((b.notizen && b.notizen.stand) || '');
+  const m = stand.match(/^🤖\s*(\d{1,2})\.(\d{1,2})\.(\d{4})\s*:/);
+  if(!m) return;
+  const notizZeit = new Date(+m[3], +m[2]-1, +m[1]).getTime();
+  if(notizZeit < b.saisonSeit) saisonStandLeeren(b, +m[3], b.saisonSeit);
 }
 // M7: Jahreswechsel je Beet. Die laufende Saison folgt dem Kalenderjahr. Läuft ein Beet noch
 // in einer früheren Saison, bleibt deren Stand in plan[altesJahr] erhalten und die Live-Ansicht
@@ -1512,6 +1530,34 @@ function saisonWechsel(b, ziel){
   b.kulturen = geplant;
   b.saison = jetzt;
   delete b.phaseKI;
+  saisonStandLeeren(b, alt);
+}
+
+// Beim Saisonwechsel hängt an einem Beet mehr als die Bepflanzung: Notizen und
+// KI-Analyse beschreiben die Pflanzen des alten Jahres, das Beetfoto zeigt sie.
+// Bleiben sie stehen, trägt die Karte im Beetplan zwar die neue Kultur, darunter
+// aber den Blumenkohl vom letzten Sommer. Gelöscht wird nichts: die Notizen wandern
+// ins Archiv, die Fotos bleiben vollständig im Verlauf. Nur die Beetkarte greift ab
+// jetzt wieder zum Katalogbild, bis ein Foto aus der neuen Saison da ist.
+function saisonStandLeeren(b, altesJahr, seit){
+  const n = b.notizen;
+  if(n && Object.keys(n).some(k => String(n[k]||'').trim())){
+    if(!b.notizArchiv) b.notizArchiv = {};
+    b.notizArchiv[String(altesJahr)] = n;
+  }
+  b.notizen = {};
+  delete b.wachstum;      // Wachstumsverlauf gehört zu den Fotos des alten Jahres
+  b.saisonSeit = seit || Date.now();
+}
+
+// Zeigt das eigene Beetfoto die laufende Saison? Maßgeblich ist das neueste Foto:
+// Liegt es vor dem Saisonwechsel, stammt es aus dem alten Jahr. Beete ohne
+// saisonSeit (nie gewechselt) behalten ihr Foto wie bisher.
+function fotoAusLaufenderSaison(b){
+  if(!b.saisonSeit) return true;
+  const h = fotoHistorie(b);
+  if(!h.length) return false;
+  return +h[h.length-1].ts >= b.saisonSeit;
 }
 // Zugriff auf die Garten-Stammdaten (legt bei Bedarf Default an). Ab Schritt 2 in den Ansichten genutzt.
 function garten(){ return state.garten || (state.garten = JSON.parse(JSON.stringify(GARTEN_STD))); }
@@ -3973,8 +4019,9 @@ function saisonStartHtml(jahr){
       <span>${belegt} von ${gesamt} ${gesamt===1?'Beet':'Beeten'} geplant</span></div>
     ${konfliktText}
     <div class="saison-sub">Dein Plan für ${jahr} wird zur laufenden Bepflanzung. Beete, Maße,
-      Bodenwerte, Notizen und Fotos bleiben unangetastet, und ${saison()} bleibt als Vorjahr
-      erhalten – die Fruchtfolge rechnet weiter damit. Zum 1. Januar würde das ohnehin
+      Bodenwerte und Fotos bleiben erhalten; die Beetnotizen von ${saison()} wandern ins Archiv,
+      damit die Karten nicht den letzten Sommer beschreiben. ${saison()} bleibt als Vorjahr
+      gespeichert – die Fruchtfolge rechnet weiter damit. Zum 1. Januar würde das ohnehin
       geschehen; hier ziehst du es vor.</div>
     <button class="auto-btn" style="background:var(--moss)" onclick="neueSaisonStarten(${jahr})">Saison ${jahr} starten</button>
   </div>`;
@@ -3992,7 +4039,8 @@ function neueSaisonStarten(jahr){
     : '';
 
   if(!confirm('Saison ' + jahr + ' starten?\n\nDein Plan für ' + jahr + ' wird zur laufenden Bepflanzung. '
-      + 'Beete, Bodenwerte, Notizen und Fotos bleiben erhalten, ' + alt + ' bleibt als Vorjahr gespeichert.'
+      + 'Beete, Bodenwerte und Fotos bleiben erhalten, die Beetnotizen von ' + alt + ' wandern ins '
+      + 'Archiv. ' + alt + ' bleibt als Vorjahr gespeichert.'
       + warnung)) return;
 
   // Dieselbe Umstellung wie zum Jahreswechsel, nur auf ein gewähltes Jahr.
@@ -4360,7 +4408,10 @@ function planBedHtml(beet, extraCls){
   const leer = !k;
 
   // Foto-Panel: eigenes Foto > Katalogfoto > Farbverlauf + Emoji
-  const foto = beet.foto || (k ? katalogFoto(k.art) : '');
+  // Eigenes Foto nur, solange es die laufende Saison zeigt – sonst das Katalogbild
+  // der neuen Kultur. Das alte Foto bleibt im Beet-Detail und im Verlauf erhalten.
+  const eigenes = fotoAusLaufenderSaison(beet) ? beet.foto : '';
+  const foto = eigenes || (k ? katalogFoto(k.art) : '');
   let photoBg, photoEmoji='';
   if(foto){ photoBg = `background-image:url('${fotoUrl(foto)}')`; }
   else if(kat){ photoBg = `background:linear-gradient(135deg,${kat.farbe},${shade(kat.farbe)})`; photoEmoji = kat.emoji; }
@@ -4435,7 +4486,9 @@ function renderBeetplan(){
   document.getElementById('planWrap').innerHTML = h;
   // M1: Kompass-Rotation aus state.garten.nordRichtung
   const g = document.querySelector('#page-beetplan .compass-box svg g');
-  if(g) g.setAttribute('transform', `rotate(-${garten().nordRichtung})`);
+  // Ältere Gärten haben kein Feld nordRichtung – ohne Rückfallwert entstünde
+  // rotate(-undefined), und der Browser verwirft die ganze Drehung.
+  if(g) g.setAttribute('transform', `rotate(-${Number(garten().nordRichtung) || 0})`);
 }
 
 /* ════════════════════════════════════════════════════════
