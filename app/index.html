@@ -576,6 +576,17 @@ body{
 .auto-btn{background:var(--moss);color:#fff;border:none;border-radius:10px;padding:10px 16px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .auto-btn:hover{background:var(--moss-d)}
 .auto-hint{font-size:12px;color:var(--muted)}
+/* Saison vorziehen */
+.saison-start{background:var(--cream);border:1px solid var(--line);border-left:4px solid var(--moss);border-radius:14px;padding:14px 16px;margin-bottom:18px;box-shadow:var(--shadow)}
+.saison-start.leer{border-left-color:var(--line);color:var(--muted)}
+.saison-start.leer b{color:var(--earth)}
+.saison-start.leer span{display:block;font-size:13px;margin-top:3px}
+.saison-kopf{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:9px}
+.saison-kopf b{font-family:Georgia,serif;font-size:17px;color:var(--earth)}
+.saison-kopf span{font-size:12px;color:var(--muted)}
+.saison-sub{font-size:12.5px;color:var(--muted);line-height:1.55;margin:9px 0 12px}
+.saison-warn{font-size:12px;color:#a05000;background:#fff3df;border-radius:8px;padding:8px 11px;line-height:1.5}
+.saison-ok{font-size:12px;color:#2c6020;background:#e9f5e0;border-radius:8px;padding:8px 11px}
 .pl-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
 .pl-card{background:var(--cream);border-radius:16px;box-shadow:var(--shadow);padding:15px 16px}
 /* Planungs-Streifen im Beetplan-Stil */
@@ -838,25 +849,28 @@ body{
     <h2>Anmelden</h2>
     <!-- Schritt 1: E-Mail -->
     <div id="loginSchritt1">
-      <p>Gib deine E-Mail ein – du bekommst einen Code zugeschickt. So sind deine Beete und Fotos auf Handy und PC synchron.</p>
+      <p id="loginText1">Gib deine E-Mail ein – du bekommst einen Anmeldelink zugeschickt. So sind deine Beete und Fotos auf Handy und PC synchron.</p>
       <input type="email" id="loginEmail" placeholder="deine@email.de" autocomplete="email"
              onkeydown="if(event.key==='Enter')loginSenden()">
       <div class="btn-row">
         <button class="lc-close" onclick="loginSchliessen()">Abbrechen</button>
-        <button class="lc-send" onclick="loginSenden()">Code senden</button>
+        <button class="lc-send" id="loginSendeKnopf" onclick="loginSenden()">Link senden</button>
       </div>
     </div>
-    <!-- Schritt 2: Code eingeben. Der Link aus derselben Mail funktioniert weiterhin;
-         der Code erspart aber den Wechsel ins Postfach und zurück. -->
+    <!-- Schritt 2: Je nach CODE_ANMELDUNG entweder Code-Eingabe oder der Hinweis auf den
+         Link in der Mail. Der Code braucht eine eigene Mail-Vorlage, und die lässt sich
+         bei Supabase nur mit eigenem Mailversand (SMTP) bearbeiten. -->
     <div id="loginSchritt2" style="display:none">
-      <p>Wir haben dir einen sechsstelligen Code geschickt an <strong id="loginZielMail"></strong>. Trag ihn hier ein – oder klick einfach den Link in der Mail.</p>
-      <input type="text" id="loginCode" class="login-code" placeholder="123456" inputmode="numeric"
-             autocomplete="one-time-code" maxlength="6"
-             oninput="this.value=this.value.replace(/\D/g,''); if(this.value.length===6) loginCodePruefen()"
-             onkeydown="if(event.key==='Enter')loginCodePruefen()">
+      <p id="loginText2"></p>
+      <div id="loginCodeFeld" style="display:none">
+        <input type="text" id="loginCode" class="login-code" placeholder="123456" inputmode="numeric"
+               autocomplete="one-time-code" maxlength="6"
+               oninput="this.value=this.value.replace(/\D/g,''); if(this.value.length===6) loginCodePruefen()"
+               onkeydown="if(event.key==='Enter')loginCodePruefen()">
+      </div>
       <div class="btn-row">
         <button class="lc-close" onclick="loginZurueck()">Zurück</button>
-        <button class="lc-send" onclick="loginCodePruefen()">Anmelden</button>
+        <button class="lc-send" id="loginCodeKnopf" onclick="loginCodePruefen()" style="display:none">Anmelden</button>
       </div>
     </div>
     <div class="login-msg" id="loginMsg"></div>
@@ -1407,7 +1421,7 @@ let BEETPROFILE = {
    ════════════════════════════════════════════════════════ */
 const STORE_KEY = 'gartenapp_v4';
 // Sichtbare Versionsnummer (Cloud-Menü + Konsole) – zum Prüfen, ob ein Gerät den neuen Stand lädt
-const APP_VERSION = 'Version 12.12.2026-3';
+const APP_VERSION = 'Version 13.12.2026-1';
 // TEMPORÄR AUS: Bezahlfunktion (Abo-Menü, Upgrade-Modal, Checkout, Promo-Code) ist
 // vollständig ausgeblendet. Zum Wiedereinschalten genügt `true` – der komplette Code
 // bleibt erhalten, es wird nichts gelöscht. Achtung: Die KI-Limits werden serverseitig
@@ -1418,6 +1432,13 @@ const BEZAHLUNG_AKTIV = false;
 // `ki-proxy` übereinstimmen – dort wird das Limit tatsächlich durchgesetzt, hier
 // wird es nur angezeigt. Wer den einen Wert ändert, muss den anderen mitziehen.
 const FREI_KONTINGENT = 5;
+// Anmeldung per sechsstelligem Code. Steht auf false, weil die Mail den Code nur enthält,
+// wenn die Vorlage `{{ .Token }}` trägt – und Vorlagen lassen sich bei Supabase erst
+// bearbeiten, wenn ein eigener Mailversand (SMTP) eingerichtet ist. Bis dahin verspräche
+// ein Code-Feld etwas, das nie ankommt. Der Anmeldelink funktioniert unabhängig davon.
+// Zum Einschalten: eigenen SMTP einrichten, Vorlage "Magic Link" um {{ .Token }}
+// ergänzen, dann hier auf true setzen. Der Code dafür bleibt vollständig erhalten.
+const CODE_ANMELDUNG = false;
 (function(){ const v=document.getElementById('appVersion'); if(v) v.textContent = APP_VERSION; })();
 console.log('Hortini', APP_VERSION);
 let state = lade();
@@ -1473,8 +1494,11 @@ function migriere(s){
 // Knoblauch, Grünkohl). Je Beet statt global, damit ein Cloud-Abgleich mit einem Gerät,
 // das noch nicht umgestellt hat, kein Beet in der falschen Saison stehen lässt.
 // Läuft vor AKT_JAHR (lade() wird früher aufgerufen), daher das Jahr direkt aus dem Datum.
-function saisonWechsel(b){
-  const jetzt = new Date().getFullYear();
+// ziel: normalerweise das Kalenderjahr. Beim bewussten Vorziehen über
+// neueSaisonStarten() wird stattdessen das gewünschte Jahr übergeben – die Regeln
+// bleiben dieselben, nur der Anlass ist ein anderer.
+function saisonWechsel(b, ziel){
+  const jetzt = ziel || new Date().getFullYear();
   const alt = +b.saison || 2026;
   if(!b.plan) b.plan = {};
   if(!b.plan[String(alt)]) b.plan[String(alt)] = b.kulturen || [];
@@ -1518,7 +1542,7 @@ function getPlan(beet, jahr){
 function setPlan(beet, jahr, kulturen){
   if(!beet.plan) beet.plan = {};
   beet.plan[jahr] = kulturen;
-  if(String(jahr)===String(AKT_JAHR)){ beet.kulturen = kulturen; beet.saison = AKT_JAHR; } // Live-Ansichten synchron halten
+  if(String(jahr)===String(saison())){ beet.kulturen = kulturen; beet.saison = saison(); } // Live-Ansichten synchron halten
 }
 // Beet-weise Änderungserkennung: nur wirklich geänderte Beete bekommen einen neuen
 // Zeitstempel (_upd). Der Cloud-Abgleich kann so Beet für Beet zusammenführen,
@@ -1557,7 +1581,21 @@ snapBeete(); // Ausgangszustand nach dem Laden festhalten (verhindert Schein-Än
 const HEUTE = new Date(); // 2026-06-04 laut System
 const AKT_MONAT = HEUTE.getMonth()+1;
 const AKT_JAHR = HEUTE.getFullYear();
-document.querySelectorAll('.akt-jahr').forEach(e=>{ e.textContent = AKT_JAHR; });
+// Die laufende Saison der Ansichten. Normalerweise das Kalenderjahr – aber wer im
+// Dezember bewusst vorzieht (neueSaisonStarten), hat Beete, die schon im nächsten Jahr
+// stehen. Dann müssen Planung, Beet-Editor und Überschriften mitziehen, sonst schriebe
+// der Editor in ein Jahr, das die Beete längst hinter sich haben.
+function saison(){
+  let s = AKT_JAHR;
+  (state && state.beete || []).forEach(b => { const j = +b.saison || 0; if(j > s) s = j; });
+  return s;
+}
+// Überschriften tragen die laufende Saison. Nach einem vorgezogenen Saisonstart
+// erneut aufrufen, sonst stünde dort weiter das Kalenderjahr.
+function jahresLabelsSetzen(){
+  document.querySelectorAll('.akt-jahr').forEach(e=>{ e.textContent = saison(); });
+}
+jahresLabelsSetzen();
 const MONATE_LANG = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
 
 function aktuelleKultur(beet){
@@ -2693,7 +2731,7 @@ function oeffneBeet(id){
       <div class="card">
         <h3>Bepflanzung</h3>
         <div class="prof-grid">
-          <label>Aktuelle Kultur (${AKT_JAHR})
+          <label>Aktuelle Kultur (${saison()})
             <select onchange="setBepflanzung(this.value)">
               <option value="">— leer —</option>
               ${Object.keys(KATALOG).map(a=>`<option value="${a}"${k&&k.art===a?' selected':''}>${esc(KATALOG[a].name)}</option>`).join('')}
@@ -2855,12 +2893,12 @@ function profilAendern(feld, wert){
 function setBepflanzung(art){
   const beet = state.beete.find(b=>b.id===detailId); if(!beet) return;
   if(!art){
-    setPlan(beet, AKT_JAHR, []);
+    setPlan(beet, saison(), []);
   } else {
     const kat = KATALOG[art];
     const von = AKT_MONAT; // jetzt gepflanzt
     const bis = (kat && kat.ernte) ? kat.ernte[1] : Math.min(12, AKT_MONAT+4);
-    setPlan(beet, AKT_JAHR, [{art, von, bis}]);
+    setPlan(beet, saison(), [{art, von, bis}]);
   }
   delete beet.phaseKI; // alte Foto-Phase passt nicht mehr zur neuen Kultur
   speichern();
@@ -2875,7 +2913,7 @@ function setBepflanzungMehrfach(arten){
     const bis = (kat && kat.ernte) ? kat.ernte[1] : Math.min(12, AKT_MONAT+4);
     return {art, von, bis};
   });
-  setPlan(beet, AKT_JAHR, kulturen);
+  setPlan(beet, saison(), kulturen);
   delete beet.phaseKI;
   speichern();
   oeffneBeet(detailId);
@@ -3206,7 +3244,7 @@ async function anzuchtUebernehmen(){
       else beet.anzucht.push(eintrag);
     }
     // Kulturen der laufenden Saison ergänzen (vorhandene bleiben unangetastet)
-    const basis = getPlan(beet, AKT_JAHR).slice();
+    const basis = getPlan(beet, saison()).slice();
     let geaendert = false;
     [...new Set(arten.filter(a=>KATALOG[a]))].forEach(art=>{
       if(basis.some(k=>k.art===art)) return;
@@ -3214,7 +3252,7 @@ async function anzuchtUebernehmen(){
       basis.push({ art, von:AKT_MONAT, bis:(kat.ernte && kat.ernte[1]>=AKT_MONAT) ? kat.ernte[1] : Math.min(12, AKT_MONAT+4) });
       geaendert = true;
     });
-    if(geaendert){ setPlan(beet, AKT_JAHR, basis); delete beet.phaseKI; }
+    if(geaendert){ setPlan(beet, saison(), basis); delete beet.phaseKI; }
     beet.fotos.sort((a,b)=>a.ts-b.ts);
     if(beet.fotos.length>24) beet.fotos = beet.fotos.slice(-24);
     if(beet.fotos.length) beet.foto = beet.fotos[beet.fotos.length-1].url;
@@ -3739,7 +3777,7 @@ function renderBib(){
 /* ════════════════════════════════════════════════════════
    PLANUNG · Fruchtfolge über mehrere Jahre
    ════════════════════════════════════════════════════════ */
-let planJahr = AKT_JAHR + 1; // Planungsjahr (Live-Saison ist AKT_JAHR)
+let planJahr = 0; // Planungsjahr; in renderPlanung an die laufende Saison gebunden
 
 // Empfohlene Folgekulturen je Pflanzenfamilie (andere Familie = gute Rotation)
 const ROTATION_NACH = {
@@ -3869,7 +3907,7 @@ function removePlanKultur(bedId, jahr, idx){
   speichern(); renderPlanung();
 }
 function autoRotation(jahr){
-  if(jahr<=AKT_JAHR) return;
+  if(jahr<=saison()) return;
   if(!confirm('Plan für '+jahr+' neu & abwechslungsreich verteilen? Bestehende Planung für '+jahr+' wird ersetzt.')) return;
   const benutzt = {}; // art → wie oft schon vergeben (Vielfalt-Zähler)
   state.beete.forEach(b=>{
@@ -3891,11 +3929,84 @@ function autoRotation(jahr){
   speichern(); renderPlanung();
 }
 function leereJahr(jahr){
-  if(jahr<=AKT_JAHR) return;
+  if(jahr<=saison()) return;
   if(!confirm('Gesamte Planung für '+jahr+' löschen?')) return;
   state.beete.forEach(b=>setPlan(b, jahr, []));
   planKiBegruendung='';
   speichern(); renderPlanung();
+}
+
+/* ── Saison vorziehen ─────────────────────────────────────────────────────
+   Zum Jahreswechsel stellt saisonWechsel() jedes Beet von allein um. Wer im
+   Dezember schon weiterplant, will aber nicht bis zum 1. Januar warten. Dieser
+   Weg nutzt dieselbe Funktion, nur mit gewähltem Zieljahr – damit gelten auch
+   hier dieselben Regeln, etwa dass überwinternde Kulturen mitziehen.
+   Die Bepflanzung des alten Jahres bleibt in plan[altesJahr] stehen; daran hängt
+   die Fruchtfolge, die jedes Jahr mit seinem Vorjahr vergleicht.             */
+
+// Beete, in denen jahr dieselbe Pflanzenfamilie trägt wie das Vorjahr.
+// planKonflikt liefert die Liste der doppelten Familien – ein leeres Array ist in
+// JavaScript wahr, deshalb zählt hier die Länge, nicht der Wert selbst.
+function fruchtfolgeKonflikte(jahr){
+  return (state.beete||[]).filter(b => planKonflikt(b, jahr).length > 0);
+}
+
+function saisonStartHtml(jahr){
+  const belegt = (state.beete||[]).filter(b => getPlan(b, jahr).length).length;
+  const gesamt = (state.beete||[]).length;
+  const konflikte = fruchtfolgeKonflikte(jahr);
+
+  if(!belegt){
+    return `<div class="saison-start leer">
+      <b>${jahr} ist noch leer.</b>
+      <span>Plane zuerst die Beete – danach kannst du die Saison hier starten.</span></div>`;
+  }
+
+  const konfliktText = konflikte.length
+    ? `<div class="saison-warn">Fruchtfolge: In ${konflikte.length === 1 ? 'einem Beet' : konflikte.length + ' Beeten'}
+         steht dieselbe Pflanzenfamilie wie ${jahr-1} – ${konflikte.map(b=>esc(b.name)).join(', ')}.
+         Starten kannst du trotzdem, besser ist ein Tausch vorher.</div>`
+    : `<div class="saison-ok">Fruchtfolge: keine Familie wiederholt sich gegenüber ${jahr-1}.</div>`;
+
+  return `<div class="saison-start">
+    <div class="saison-kopf"><b>Saison ${jahr} starten</b>
+      <span>${belegt} von ${gesamt} ${gesamt===1?'Beet':'Beeten'} geplant</span></div>
+    ${konfliktText}
+    <div class="saison-sub">Dein Plan für ${jahr} wird zur laufenden Bepflanzung. Beete, Maße,
+      Bodenwerte, Notizen und Fotos bleiben unangetastet, und ${saison()} bleibt als Vorjahr
+      erhalten – die Fruchtfolge rechnet weiter damit. Zum 1. Januar würde das ohnehin
+      geschehen; hier ziehst du es vor.</div>
+    <button class="auto-btn" style="background:var(--moss)" onclick="neueSaisonStarten(${jahr})">Saison ${jahr} starten</button>
+  </div>`;
+}
+
+function neueSaisonStarten(jahr){
+  const alt = saison();
+  if(jahr === alt) return;
+  if(jahr < alt){ alert('Die Saison lässt sich nicht zurückdrehen.'); return; }
+
+  const konflikte = fruchtfolgeKonflikte(jahr);
+  const warnung = konflikte.length
+    ? '\n\nAchtung Fruchtfolge: In ' + (konflikte.length===1 ? 'einem Beet' : konflikte.length+' Beeten')
+      + ' steht dieselbe Pflanzenfamilie wie ' + (jahr-1) + ' (' + konflikte.map(b=>b.name).join(', ') + ').'
+    : '';
+
+  if(!confirm('Saison ' + jahr + ' starten?\n\nDein Plan für ' + jahr + ' wird zur laufenden Bepflanzung. '
+      + 'Beete, Bodenwerte, Notizen und Fotos bleiben erhalten, ' + alt + ' bleibt als Vorjahr gespeichert.'
+      + warnung)) return;
+
+  // Dieselbe Umstellung wie zum Jahreswechsel, nur auf ein gewähltes Jahr.
+  (state.beete||[]).forEach(b => saisonWechsel(b, jahr));
+
+  planJahr = jahr + 1;
+  plannerOffen = false; plannerStep = 1; planWunsch = new Set();
+  planKiBegruendung = ''; planKiHinweise = [];
+
+  speichern();
+  jahresLabelsSetzen();
+  render(); renderBeetplan(); renderPlanung(); renderKalender();
+  alert('Saison ' + jahr + ' läuft.\n\n' + alt + ' ist als Vorjahr gespeichert und wird bei der '
+      + 'Fruchtfolge weiter berücksichtigt.');
 }
 function setPlanJahr(j){ planJahr = j; renderPlanung(); }
 // Aussaatplan für den Anzucht-Timer: die Planung eines Jahres als Datei (Format
@@ -4116,25 +4227,29 @@ In "kulturen" die SCHLÜSSEL aus der Wunschliste verwenden; in "begruendung"/"hi
 }
 
 function renderPlanung(){
+  // Planungsjahr an die laufende Saison binden: beim ersten Aufruf und immer dann,
+  // wenn ein Saisonwechsel das bisherige Planungsjahr überholt hat.
+  if(!planJahr || planJahr < saison()) planJahr = saison() + 1;
   const jahr = planJahr;
   let h = `<div class="plan-year">
-    <button class="py-btn" onclick="setPlanJahr(${jahr-1})" ${jahr<=AKT_JAHR?'disabled':''}>‹ ${jahr-1}</button>
-    <div class="py-now"><b>${jahr}</b><span>${jahr===AKT_JAHR?'aktuelle Saison':'Planung'}</span></div>
+    <button class="py-btn" onclick="setPlanJahr(${jahr-1})" ${jahr<=saison()?'disabled':''}>‹ ${jahr-1}</button>
+    <div class="py-now"><b>${jahr}</b><span>${jahr===saison()?'aktuelle Saison':'Planung'}</span></div>
     <button class="py-btn" onclick="setPlanJahr(${jahr+1})">${jahr+1} ›</button>
   </div>
   <div style="text-align:center;margin:-4px 0 12px"><button class="btn btn-ghost" style="font-size:13px;padding:8px 14px" onclick="aussaatplanExport(${jahr})">Aussaatplan ${jahr} für den Anzucht-Timer</button></div>`;
 
-  if(plannerOffen && jahr>AKT_JAHR){
+  if(plannerOffen && jahr>saison()){
     // ── WIZARD ──
     if(plannerStep===2){ h += resultPanelHtml(jahr); h += planStripsHtml(jahr); }
     else               { h += wishlistPanelHtml(jahr); }   // Schritt 1 = nur Wunschliste
   } else {
-    if(jahr>AKT_JAHR){
+    if(jahr>saison()){
       h += `<div class="auto-row">
         <button class="auto-btn" onclick="togglePlanner()">Mit Wunschliste planen (KI)</button>
         <button class="auto-btn" style="background:var(--earth)" onclick="autoRotation(${jahr})">Auto-Rotation</button>
         <button class="auto-btn" style="background:#9a7e6b" onclick="leereJahr(${jahr})">Jahr leeren</button>
         <span class="auto-hint">KI verteilt deine Wunschliste klug · Auto-Rotation füllt abwechslungsreich · oder alles leeren.</span></div>`;
+      h += saisonStartHtml(jahr);
     }
     h += planStripsHtml(jahr);
   }
@@ -4183,7 +4298,7 @@ function planStripsHtml(jahr){
     if(nh.schlecht.length) info += `<div class="pl-nb bad">Ungünstige Nachbarn: ${esc(nh.schlecht.join(', '))}</div>`;
     if(nh.gut.length)      info += `<div class="pl-nb good">Gute Nachbarn: ${esc(nh.gut.join(', '))}</div>`;
 
-    if(jahr>AKT_JAHR){
+    if(jahr>saison()){
       const sugg = (prevFam && ROTATION_NACH[prevFam]) ? ROTATION_NACH[prevFam] : ['salat','bohnen','tomate'];
       const liste = sugg.filter(art=>familieVon(art)!==prevFam && !cur.some(c=>c.art===art)).slice(0,4);
       if(liste.length){
@@ -5107,10 +5222,11 @@ function cloudChipClick(){
     document.getElementById('cloudMenu').classList.toggle('show');
   } else {
     // Immer bei der E-Mail-Eingabe beginnen – sonst stünde nach einem abgebrochenen
-    // Versuch noch das Code-Feld da, ohne dass eine Mail unterwegs wäre.
+    // Versuch noch der zweite Schritt da, ohne dass eine Mail unterwegs wäre.
     document.getElementById('loginSchritt2').style.display = 'none';
     document.getElementById('loginSchritt1').style.display = '';
     document.getElementById('loginCode').value = '';
+    loginTexteSetzen();
     zeigeMsg('', 'var(--muted)');
     document.getElementById('loginOverlay').style.display='flex';
     setTimeout(()=>document.getElementById('loginEmail').focus(), 50);
@@ -5152,7 +5268,7 @@ async function loginSenden(){
   const email = (document.getElementById('loginEmail').value||'').trim();
   if(!email || email.indexOf('@')<1){ zeigeMsg('Bitte eine gültige E-Mail eingeben.', '#c0392b'); return; }
   if(!sb){ zeigeMsg('Cloud nicht verfügbar.', '#c0392b'); return; }
-  zeigeMsg('Sende Code…', 'var(--muted)');
+  zeigeMsg(CODE_ANMELDUNG ? 'Sende Code…' : 'Sende Link…', 'var(--muted)');
   // Dieselbe Anfrage wie bisher – ob die Mail einen Link, einen Code oder beides enthält,
   // bestimmt die E-Mail-Vorlage im Supabase-Dashboard. Der Link funktioniert weiterhin.
   const { error } = await sb.auth.signInWithOtp({
@@ -5160,11 +5276,31 @@ async function loginSenden(){
   });
   if(error){ zeigeMsg('Fehler: '+error.message, '#c0392b'); return; }
   _loginMail = email;
-  document.getElementById('loginZielMail').textContent = email;
+
+  document.getElementById('loginText2').innerHTML = CODE_ANMELDUNG
+    ? 'Wir haben dir einen sechsstelligen Code geschickt an <strong>' + esc(email) + '</strong>. '
+      + 'Trag ihn hier ein – oder klick einfach den Link in der Mail.'
+    : 'Die Mail ist unterwegs an <strong>' + esc(email) + '</strong>. Klick den Link darin, '
+      + 'und zwar <strong>auf dem Gerät, an dem du gerade sitzt</strong> – der Link meldet genau '
+      + 'den Browser an, in dem du ihn öffnest. Dieses Fenster kannst du offen lassen.';
+
+  document.getElementById('loginCodeFeld').style.display = CODE_ANMELDUNG ? '' : 'none';
+  document.getElementById('loginCodeKnopf').style.display = CODE_ANMELDUNG ? '' : 'none';
   document.getElementById('loginSchritt1').style.display = 'none';
   document.getElementById('loginSchritt2').style.display = '';
   zeigeMsg('', 'var(--muted)');
-  setTimeout(()=>document.getElementById('loginCode').focus(), 50);
+  if(CODE_ANMELDUNG) setTimeout(()=>document.getElementById('loginCode').focus(), 50);
+}
+
+// Beschriftung des ersten Schritts an CODE_ANMELDUNG anpassen. Im HTML steht der
+// Link-Fall, damit die Seite auch ohne Skript nichts Falsches verspricht.
+function loginTexteSetzen(){
+  const t = document.getElementById('loginText1');
+  const k = document.getElementById('loginSendeKnopf');
+  if(t) t.textContent = CODE_ANMELDUNG
+    ? 'Gib deine E-Mail ein – du bekommst einen Code zugeschickt. So sind deine Beete und Fotos auf Handy und PC synchron.'
+    : 'Gib deine E-Mail ein – du bekommst einen Anmeldelink zugeschickt. So sind deine Beete und Fotos auf Handy und PC synchron.';
+  if(k) k.textContent = CODE_ANMELDUNG ? 'Code senden' : 'Link senden';
 }
 
 // Zurück zur E-Mail-Eingabe, etwa nach einem Tippfehler in der Adresse
@@ -5172,6 +5308,7 @@ function loginZurueck(){
   document.getElementById('loginSchritt2').style.display = 'none';
   document.getElementById('loginSchritt1').style.display = '';
   document.getElementById('loginCode').value = '';
+  loginTexteSetzen();
   zeigeMsg('', 'var(--muted)');
   setTimeout(()=>document.getElementById('loginEmail').focus(), 50);
 }
