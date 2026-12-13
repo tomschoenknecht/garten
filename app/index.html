@@ -668,6 +668,33 @@ body{
 .plan-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}
 .compass-box{display:flex;flex-direction:column;align-items:center;gap:2px;flex-shrink:0;background:var(--cream);border-radius:14px;padding:8px 12px;box-shadow:var(--shadow)}
 .compass-lbl{font-size:9px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+/* ── Gartenplan (Draufsicht) ── Strichstärken rechnen in Metern, deshalb
+   kommt die Grundbreite als --gp-strich aus dem Maßstab der Fläche. */
+.gartenplan{background:var(--cream);border-radius:22px;padding:18px 16px 12px;
+  box-shadow:var(--shadow);margin-bottom:16px}
+.gp-svg{display:block;width:100%;height:auto;overflow:visible}
+.gp-grund{fill:rgba(124,152,96,.16)}
+.gp-kante{fill:none;stroke:var(--moss-d);stroke-width:calc(var(--gp-strich)*2.5);opacity:.5}
+.gp-raster{stroke:var(--moss-d);stroke-width:var(--gp-strich);opacity:.16}
+.gp-flaeche{stroke:rgba(0,0,0,.18);stroke-width:var(--gp-strich)}
+.gp-leer{fill-opacity:.25;stroke-dasharray:calc(var(--gp-strich)*8) calc(var(--gp-strich)*6)}
+.gp-beet{cursor:pointer}
+.gp-beet:hover .gp-flaeche{stroke:var(--moss-d);stroke-width:calc(var(--gp-strich)*3)}
+.gp-name{fill:#fff;text-anchor:middle;font-weight:700;paint-order:stroke;
+  stroke:rgba(0,0,0,.33);stroke-width:calc(var(--gp-strich)*2);pointer-events:none}
+.gp-kultur{fill:#fff;text-anchor:middle;opacity:.92;paint-order:stroke;
+  stroke:rgba(0,0,0,.3);stroke-width:calc(var(--gp-strich)*1.6);pointer-events:none}
+.gp-mass{fill:var(--muted);text-anchor:middle;font-weight:600}
+.gp-hinweis{font-size:13px;color:var(--muted);margin:-8px 0 16px;padding:0 4px}
+.gp-aufruf{background:var(--cream);border-radius:18px;padding:18px;margin-bottom:16px;
+  box-shadow:var(--shadow);display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.gp-aufruf b{font-size:16px;color:var(--moss-d)}
+.gp-aufruf span{font-size:14px;color:var(--muted);line-height:1.55}
+.gp-aufruf button{margin-top:6px}
+.btn-link{background:none;border:0;color:var(--moss);font-weight:600;cursor:pointer;
+  font-size:13px;padding:0;text-decoration:underline}
+.geo-mass{border-top:1px solid rgba(122,92,62,.18);margin-top:10px;padding-top:10px}
+.geo-hinweis{font-size:12.5px;color:var(--muted);line-height:1.5;margin-top:6px}
 .garden{position:relative;border-radius:22px;padding:34px;
   background:radial-gradient(circle at 25% 20%,rgba(122,92,62,.10) 0,transparent 45%),
             radial-gradient(circle at 80% 75%,rgba(122,92,62,.12) 0,transparent 45%),
@@ -1002,6 +1029,21 @@ body{
         <label>Norden liegt bei (°)</label>
         <input type="number" id="geoNordrichtung" min="0" max="360" placeholder="315">
       </div>
+    </div>
+
+    <!-- GARTENFLÄCHE · Grundlage für den maßstäblichen Plan -->
+    <div class="geo-section">
+      <h4>Gartenfläche</h4>
+      <div class="geo-form-group">
+        <label>Breite in Metern (von links nach rechts)</label>
+        <input type="text" inputmode="decimal" id="geoFlaecheBreite" placeholder="z.B. 12">
+      </div>
+      <div class="geo-form-group">
+        <label>Tiefe in Metern (von oben nach unten)</label>
+        <input type="text" inputmode="decimal" id="geoFlaecheTiefe" placeholder="z.B. 8">
+      </div>
+      <div class="geo-hinweis">Sobald Fläche und Beetmaße stehen, zeichnet der Beetplan deinen Garten
+        maßstäblich von oben. Ohne Maße bleibt die gewohnte Liste.</div>
     </div>
 
     <!-- UMGEBUNG -->
@@ -1393,6 +1435,7 @@ const ANBAU_LABEL = {freiland:'Freiland', tunnel:'Folientunnel', netz:'Schutznet
 const GARTEN_STD = {
   name:'Hortini', ort:'', klima:'mittel', letzterFrost:5,
   nordRichtung:315, reifegrad:'grob',
+  flaeche:{breite:0, tiefe:0},   // Meter; 0 = noch nicht vermessen
   umgebung:{}
 };
 
@@ -1421,7 +1464,7 @@ let BEETPROFILE = {
    ════════════════════════════════════════════════════════ */
 const STORE_KEY = 'gartenapp_v4';
 // Sichtbare Versionsnummer (Cloud-Menü + Konsole) – zum Prüfen, ob ein Gerät den neuen Stand lädt
-const APP_VERSION = 'Version 14.12.2026-1';
+const APP_VERSION = 'Version 14.12.2026-2';
 // TEMPORÄR AUS: Bezahlfunktion (Abo-Menü, Upgrade-Modal, Checkout, Promo-Code) ist
 // vollständig ausgeblendet. Zum Wiedereinschalten genügt `true` – der komplette Code
 // bleibt erhalten, es wird nichts gelöscht. Achtung: Die KI-Limits werden serverseitig
@@ -1561,6 +1604,46 @@ function fotoAusLaufenderSaison(b){
 }
 // Zugriff auf die Garten-Stammdaten (legt bei Bedarf Default an). Ab Schritt 2 in den Ansichten genutzt.
 function garten(){ return state.garten || (state.garten = JSON.parse(JSON.stringify(GARTEN_STD))); }
+
+/* ── Maße · Grundlage des Gartenplans ────────────────────────────────────
+   Alles in Metern, gemessen von der linken oberen Ecke der Gartenfläche.
+   Ein Beet ohne Maße ist kein Fehler, sondern ein noch nicht vermessenes Beet:
+   Es fehlt dann im Plan und steht weiter in der Liste. Deshalb gibt es überall
+   den Wert 0, nie undefined – damit kein Rechenweg still auf NaN läuft.      */
+// Maßfelder tragen type="text" mit inputmode="decimal", nicht type="number":
+// Ein Zahlenfeld gibt bei deutscher Eingabe mit Komma einen leeren Wert zurück –
+// aus "1,2" wäre still 0 geworden. So liest meterWert() Komma wie Punkt, und das
+// Handy zeigt trotzdem die Zifferntastatur.
+// Zahlen aus Eingabefeldern: Komma wie Punkt lesen, Unsinn wird 0.
+function meterWert(v){
+  const n = parseFloat(String(v==null?'':v).replace(',', '.'));
+  return (isFinite(n) && n > 0) ? Math.round(n*100)/100 : 0;
+}
+// Lage und Maß eines Beets, immer vollständig. b/t = Breite/Tiefe, x/y = Abstand
+// von links/oben.
+function geo(beet){
+  const g = (beet && beet.geo) || {};
+  return { x:+g.x||0, y:+g.y||0, b:+g.b||0, t:+g.t||0 };
+}
+function beetVermessen(beet){ const g = geo(beet); return g.b > 0 && g.t > 0; }
+// Für Eingabefelder: 0 heißt "nicht gesetzt" und bleibt leer, sonst mit Komma.
+function zahlOderLeer(n){ return (+n||0) > 0 ? zahl(n) : ''; }
+function gartenVermessen(){
+  const f = garten().flaeche || {};
+  return (+f.breite||0) > 0 && (+f.tiefe||0) > 0;
+}
+// Zeigt der Plan überhaupt etwas? Erst dann tritt er an die Stelle der Liste.
+function planZeigbar(){
+  return gartenVermessen() && (state.beete||[]).some(beetVermessen);
+}
+function setBeetGeo(index, feld, wert){
+  const b = state.beete[index];
+  if(!b) return;
+  if(!b.geo) b.geo = {};
+  b.geo[feld] = meterWert(wert);
+  speichern();
+  renderBeetplan();
+}
 // Env-Labels dynamisch aus state.garten.umgebung generieren (für Beetplan & Planung).
 function envLabelsHtml(){
   const env = garten().umgebung || {};
@@ -1691,6 +1774,8 @@ function oeffneGartenEditor(){
   document.getElementById('geoGartenOrt').value = g.ort || '';
   document.getElementById('geoLetzterFrost').value = g.letzterFrost || 5;
   document.getElementById('geoNordrichtung').value = g.nordRichtung || 315;
+  document.getElementById('geoFlaecheBreite').value = zahlOderLeer(g.flaeche?.breite);
+  document.getElementById('geoFlaecheTiefe').value = zahlOderLeer(g.flaeche?.tiefe);
   document.getElementById('geoUmgebungOben').value = (g.umgebung?.oben) || '';
   document.getElementById('geoUmgebungUnten').value = (g.umgebung?.unten) || '';
   document.getElementById('geoUmgebungLinks').value = (g.umgebung?.links) || '';
@@ -1770,6 +1855,33 @@ function renderGeoBeeteListe(){
               <option value="tunnel" ${prof.anbau==='tunnel'?'selected':''}>Tunnel</option>
               <option value="netz" ${prof.anbau==='netz'?'selected':''}>Netz</option>
             </select>
+          </div>
+        </div>
+        <div class="geo-mass">
+          <div class="geo-edit-label">Maß und Lage im Garten (Meter)</div>
+          <div class="geo-edit-row">
+            <div>
+              <label class="geo-edit-label">Breite</label>
+              <input class="geo-edit-inp" type="text" inputmode="decimal" value="${zahlOderLeer(geo(b).b)}"
+                     placeholder="3" onchange="setBeetGeo(${i}, 'b', this.value)">
+            </div>
+            <div>
+              <label class="geo-edit-label">Tiefe</label>
+              <input class="geo-edit-inp" type="text" inputmode="decimal" value="${zahlOderLeer(geo(b).t)}"
+                     placeholder="1,2" onchange="setBeetGeo(${i}, 't', this.value)">
+            </div>
+          </div>
+          <div class="geo-edit-row">
+            <div>
+              <label class="geo-edit-label">Abstand von links</label>
+              <input class="geo-edit-inp" type="text" inputmode="decimal" value="${zahlOderLeer(geo(b).x)}"
+                     placeholder="0" onchange="setBeetGeo(${i}, 'x', this.value)">
+            </div>
+            <div>
+              <label class="geo-edit-label">Abstand von oben</label>
+              <input class="geo-edit-inp" type="text" inputmode="decimal" value="${zahlOderLeer(geo(b).y)}"
+                     placeholder="0" onchange="setBeetGeo(${i}, 'y', this.value)">
+            </div>
           </div>
         </div>
         <div class="geo-edit-row">
@@ -1866,6 +1978,11 @@ function speichereGartenEditor(){
   g.ort = document.getElementById('geoGartenOrt').value.trim();
   g.letzterFrost = parseInt(document.getElementById('geoLetzterFrost').value) || 5;
   g.nordRichtung = parseInt(document.getElementById('geoNordrichtung').value) || 315;
+  // Gartenfläche in Metern. 0 heißt "noch nicht vermessen" – dann bleibt die Liste.
+  g.flaeche = {
+    breite: meterWert(document.getElementById('geoFlaecheBreite').value),
+    tiefe:  meterWert(document.getElementById('geoFlaecheTiefe').value)
+  };
   g.umgebung = {
     oben: document.getElementById('geoUmgebungOben').value || '',
     unten: document.getElementById('geoUmgebungUnten').value || '',
@@ -4452,6 +4569,118 @@ function planBedHtml(beet, extraCls){
   </div>`;
 }
 
+/* ── Gartenplan · Draufsicht ──────────────────────────────────────────────
+   Ein SVG, dessen Koordinatensystem in Metern rechnet: viewBox = Gartenmaße.
+   Damit ist jede Angabe im Plan dieselbe Zahl wie das Bandmaß im Garten, und
+   es gibt keinen Umrechnungsfaktor, der irgendwo auseinanderlaufen könnte.
+   Beete ohne Maße fehlen hier bewusst – sie stehen in der Liste darunter.   */
+
+// Schrift und Striche sollen in jedem Garten gleich wirken, egal ob er 4 oder
+// 40 Meter misst. Deshalb hängen sie an der längeren Kante.
+function planMassstab(){
+  const f = garten().flaeche || {};
+  const breite = +f.breite||0, tiefe = +f.tiefe||0;
+  const lang = Math.max(breite, tiefe) || 1;
+  return { breite, tiefe, strich: lang/400, schrift: lang/28 };
+}
+
+function gartenPlanHtml(){
+  const m = planMassstab();
+  const beete = (state.beete||[]).filter(beetVermessen);
+  const rand = m.schrift * 1.6;                 // Platz für die Maßzahlen
+  const vb = `${-rand} ${-rand} ${m.breite + rand*2} ${m.tiefe + rand*2}`;
+
+  // Meter-Raster. Bei großen Gärten nur jede zweite oder fünfte Linie, sonst
+  // wird die Fläche zum Gitter und die Beete verschwinden darin.
+  const schritt = m.breite > 30 || m.tiefe > 30 ? 5 : (m.breite > 15 || m.tiefe > 15 ? 2 : 1);
+  let raster = '';
+  for(let x = schritt; x < m.breite; x += schritt)
+    raster += `<line x1="${x}" y1="0" x2="${x}" y2="${m.tiefe}" class="gp-raster"/>`;
+  for(let y = schritt; y < m.tiefe; y += schritt)
+    raster += `<line x1="0" y1="${y}" x2="${m.breite}" y2="${y}" class="gp-raster"/>`;
+
+  let flaechen = '';
+  beete.forEach(beet=>{
+    const g = geo(beet);
+    const k = aktuelleKultur(beet);
+    const kat = k ? KATALOG[k.art] : null;
+    const farbe = kat ? kat.farbe : '#cdbb9a';
+    const t = beetTitel(beet, kat ? kat.name : '');
+    // Beschriftung nur, wenn sie ins Beet passt – sonst überdeckt sie die Nachbarn.
+    const passt = g.b > m.schrift*3 && g.t > m.schrift*2;
+    const zweiZeilig = passt && g.t > m.schrift*3.4 && t.klein;
+    // Lange Namen würden über die Beetkante hinausragen und den Nachbarn überdecken.
+    // Eine Schätzung genügt: ein Zeichen ist grob halb so breit wie hoch.
+    const kuerzen = (txt, hoehe) => {
+      const max = Math.floor(g.b*0.92 / (hoehe*0.62));
+      const s = String(txt||'');
+      return s.length > max ? s.slice(0, Math.max(1, max-1)) + '…' : s;
+    };
+    flaechen += `<g class="gp-beet" onclick="oeffneBeet(${beet.id})">
+      <title>${esc(beet.name||'')}${kat?' · '+esc(kat.name):' · frei'} · ${zahl(g.b)} × ${zahl(g.t)} m</title>
+      <rect x="${g.x}" y="${g.y}" width="${g.b}" height="${g.t}" rx="${m.schrift/3}"
+            fill="${farbe}" class="${kat?'gp-flaeche':'gp-flaeche gp-leer'}"/>
+      ${passt ? `<text x="${g.x+g.b/2}" y="${g.y+g.t/2}" class="gp-name"
+            font-size="${m.schrift}" dy="${zweiZeilig ? -m.schrift*0.15 : m.schrift*0.35}"
+            >${esc(kuerzen(t.gross || beet.name, m.schrift))}</text>` : ''}
+      ${zweiZeilig ? `<text x="${g.x+g.b/2}" y="${g.y+g.t/2}" class="gp-kultur"
+            font-size="${m.schrift*0.8}" dy="${m.schrift}">${esc(kuerzen(t.klein, m.schrift*0.8))}</text>` : ''}
+    </g>`;
+  });
+
+  // Maßzahlen an zwei Kanten, damit der Maßstab ohne Legende ablesbar ist.
+  const masse = `<text x="${m.breite/2}" y="${-rand*0.35}" class="gp-mass"
+      font-size="${m.schrift*0.85}">${zahl(m.breite)} m</text>
+    <text x="${-rand*0.45}" y="${m.tiefe/2}" class="gp-mass" font-size="${m.schrift*0.85}"
+      transform="rotate(-90 ${-rand*0.45} ${m.tiefe/2})">${zahl(m.tiefe)} m</text>`;
+
+  const ohneMass = (state.beete||[]).length - beete.length;
+  // Beete, die über die Gartenkante hinausragen. Gezeichnet werden sie trotzdem –
+  // sonst wäre der Fehler unsichtbar und niemand wüsste, warum ein Beet fehlt.
+  const ueber = beete.filter(beet=>{
+    const g = geo(beet);
+    return g.x + g.b > m.breite + 0.01 || g.y + g.t > m.tiefe + 0.01;
+  });
+  let zeilen = '';
+  if(ohneMass) zeilen += `<div>${ohneMass === 1 ? 'Ein Beet hat' : ohneMass + ' Beete haben'}
+    noch keine Maße und ${ohneMass === 1 ? 'fehlt' : 'fehlen'} im Plan.
+    <button class="btn-link" onclick="oeffneGartenEditor()">Nachtragen</button></div>`;
+  if(ueber.length) zeilen += `<div>Über die Gartenkante hinaus: ${ueber.map(b=>esc(b.name||'')).join(', ')}.
+    Entweder stimmt die Gartenfläche nicht, oder der Abstand vom Rand.
+    <button class="btn-link" onclick="oeffneGartenEditor()">Nachsehen</button></div>`;
+  const hinweis = zeilen ? `<div class="gp-hinweis">${zeilen}</div>` : '';
+
+  return `<div class="gartenplan" style="--gp-strich:${m.strich}">
+      <svg viewBox="${vb}" class="gp-svg" role="img"
+           aria-label="Draufsicht des Gartens, ${zahl(m.breite)} mal ${zahl(m.tiefe)} Meter">
+        <rect x="0" y="0" width="${m.breite}" height="${m.tiefe}" class="gp-grund"/>
+        ${raster}
+        ${flaechen}
+        <rect x="0" y="0" width="${m.breite}" height="${m.tiefe}" class="gp-kante"/>
+        ${masse}
+      </svg>
+    </div>${hinweis}`;
+}
+
+// Maßzahlen lesbar: 3 statt 3.0, 1,2 statt 1.2
+function zahl(n){
+  return (Math.round((+n||0)*100)/100).toString().replace('.', ',');
+}
+
+// Aufforderung, solange nichts zu zeichnen ist. Der Plan drängt sich nicht auf:
+// Wer nicht vermisst, arbeitet mit der Liste weiter wie bisher.
+function planAufforderungHtml(){
+  if(planZeigbar()) return '';
+  const was = gartenVermessen()
+    ? 'Deine Gartenfläche steht. Trag jetzt bei den Beeten Maß und Lage ein, dann zeichnet Hortini den Plan.'
+    : 'Miss deinen Garten einmal aus, dann zeigt dir Hortini ihn maßstäblich von oben – mit allen Beeten an ihrem Platz.';
+  return `<div class="gp-aufruf">
+    <b>Garten vermessen</b>
+    <span>${was}</span>
+    <button class="btn btn-ghost" onclick="oeffneGartenEditor()">Maße eintragen</button>
+  </div>`;
+}
+
 function renderBeetplan(){
   // Leerer Garten: einladender Hinweis statt leerer Gartenfläche
   if(!state.beete || state.beete.length === 0){
@@ -4473,7 +4702,10 @@ function renderBeetplan(){
   // gerutscht. Die Position im Garten ist das stabilere Kriterium.
   const strips = state.beete.slice(0, 12);
   const rowBeds = state.beete.slice(12);
-  let h = '<div class="garden">';
+  // Über der Liste: der maßstäbliche Plan, sobald er etwas zeigen kann – sonst die
+  // Einladung, den Garten zu vermessen.
+  let h = planZeigbar() ? gartenPlanHtml() : planAufforderungHtml();
+  h += '<div class="garden">';
   h += envLabelsHtml();
   h += '<div class="plan-beds">';
   strips.forEach(b=>{ h += planBedHtml(b); });
