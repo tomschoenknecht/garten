@@ -680,6 +680,15 @@ body{
 .gp-leer{fill-opacity:.25;stroke-dasharray:calc(var(--gp-strich)*8) calc(var(--gp-strich)*6)}
 .gp-beet{cursor:pointer}
 .gp-beet:hover .gp-flaeche{stroke:var(--moss-d);stroke-width:calc(var(--gp-strich)*3)}
+/* Bearbeiten: der Finger soll das Beet ziehen, nicht die Seite scrollen. */
+.gp-svg.bearb{touch-action:none}
+.gp-svg.bearb .gp-beet{cursor:grab}
+.gp-beet.zieht{cursor:grabbing}
+.gp-beet.zieht .gp-flaeche{stroke:var(--moss-d);stroke-width:calc(var(--gp-strich)*3)}
+.gp-griff{fill:var(--cream);stroke:var(--moss-d);stroke-width:calc(var(--gp-strich)*1.5);
+  cursor:nwse-resize}
+.gp-kopf{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 2px 10px}
+.gp-anzeige{font-size:12.5px;color:var(--muted);line-height:1.4;margin:10px 2px 0;min-height:2.8em}
 .gp-name{fill:#fff;text-anchor:middle;font-weight:700;paint-order:stroke;
   stroke:rgba(0,0,0,.33);stroke-width:calc(var(--gp-strich)*2);pointer-events:none}
 .gp-kultur{fill:#fff;text-anchor:middle;opacity:.92;paint-order:stroke;
@@ -1464,7 +1473,7 @@ let BEETPROFILE = {
    ════════════════════════════════════════════════════════ */
 const STORE_KEY = 'gartenapp_v4';
 // Sichtbare Versionsnummer (Cloud-Menü + Konsole) – zum Prüfen, ob ein Gerät den neuen Stand lädt
-const APP_VERSION = 'Version 14.12.2026-2';
+const APP_VERSION = 'Version 14.12.2026-3';
 // TEMPORÄR AUS: Bezahlfunktion (Abo-Menü, Upgrade-Modal, Checkout, Promo-Code) ist
 // vollständig ausgeblendet. Zum Wiedereinschalten genügt `true` – der komplette Code
 // bleibt erhalten, es wird nichts gelöscht. Achtung: Die KI-Limits werden serverseitig
@@ -4616,10 +4625,14 @@ function gartenPlanHtml(){
       const s = String(txt||'');
       return s.length > max ? s.slice(0, Math.max(1, max-1)) + '…' : s;
     };
-    flaechen += `<g class="gp-beet" onclick="oeffneBeet(${beet.id})">
+    // Im Bearbeiten-Modus öffnet ein Tipp nicht das Beet, sondern beginnt das Ziehen.
+    const griff = m.schrift*0.9;
+    flaechen += `<g class="gp-beet" data-id="${beet.id}"${planBearbeiten?'':` onclick="oeffneBeet(${beet.id})"`}>
       <title>${esc(beet.name||'')}${kat?' · '+esc(kat.name):' · frei'} · ${zahl(g.b)} × ${zahl(g.t)} m</title>
       <rect x="${g.x}" y="${g.y}" width="${g.b}" height="${g.t}" rx="${m.schrift/3}"
             fill="${farbe}" class="${kat?'gp-flaeche':'gp-flaeche gp-leer'}"/>
+      ${planBearbeiten ? `<rect class="gp-griff" x="${g.x+g.b-griff}" y="${g.y+g.t-griff}"
+            width="${griff}" height="${griff}" rx="${griff/4}"/>` : ''}
       ${passt ? `<text x="${g.x+g.b/2}" y="${g.y+g.t/2}" class="gp-name"
             font-size="${m.schrift}" dy="${zweiZeilig ? -m.schrift*0.15 : m.schrift*0.35}"
             >${esc(kuerzen(t.gross || beet.name, m.schrift))}</text>` : ''}
@@ -4648,10 +4661,36 @@ function gartenPlanHtml(){
   if(ueber.length) zeilen += `<div>Über die Gartenkante hinaus: ${ueber.map(b=>esc(b.name||'')).join(', ')}.
     Entweder stimmt die Gartenfläche nicht, oder der Abstand vom Rand.
     <button class="btn-link" onclick="oeffneGartenEditor()">Nachsehen</button></div>`;
+  // Übereinanderliegende Beete werden nicht verhindert – beim Ziehen wäre ein
+  // blockierendes Beet lästiger als hilfreich. Gesagt werden muss es trotzdem,
+  // sonst rechnet jemand dieselbe Fläche zweimal ein.
+  const doppelt = [];
+  for(let i = 0; i < beete.length; i++){
+    for(let j = i+1; j < beete.length; j++){
+      const a = geo(beete[i]), c = geo(beete[j]);
+      if(a.x < c.x + c.b - 0.01 && c.x < a.x + a.b - 0.01 &&
+         a.y < c.y + c.t - 0.01 && c.y < a.y + a.t - 0.01)
+        doppelt.push(`${beete[i].name||'Beet'} und ${beete[j].name||'Beet'}`);
+    }
+  }
+  if(doppelt.length) zeilen += `<div>Liegen übereinander: ${esc(doppelt.join('; '))}.</div>`;
   const hinweis = zeilen ? `<div class="gp-hinweis">${zeilen}</div>` : '';
 
+  // Der Knopf steht über, die Maßanzeige unter der Zeichnung. Sie wächst beim
+  // Ziehen um eine Zeile; stünde sie oben, verschöbe sie den Plan mitten in der
+  // Geste und das Beet spränge unter dem Finger weg.
+  const kopf = `<div class="gp-kopf">
+      <button class="btn-link" onclick="planBearbeitenUmschalten()">${planBearbeiten
+        ? 'Fertig' : 'Beete verschieben'}</button>
+    </div>`;
+  const fuss = planBearbeiten
+    ? `<div class="gp-anzeige" id="gpAnzeige">Beet ziehen zum Verschieben, Ecke unten
+         rechts zum Aufziehen. Es rastet auf 25 cm ein.</div>`
+    : '';
+
   return `<div class="gartenplan" style="--gp-strich:${m.strich}">
-      <svg viewBox="${vb}" class="gp-svg" role="img"
+      ${kopf}
+      <svg viewBox="${vb}" class="gp-svg${planBearbeiten?' bearb':''}" role="img"
            aria-label="Draufsicht des Gartens, ${zahl(m.breite)} mal ${zahl(m.tiefe)} Meter">
         <rect x="0" y="0" width="${m.breite}" height="${m.tiefe}" class="gp-grund"/>
         ${raster}
@@ -4659,7 +4698,130 @@ function gartenPlanHtml(){
         <rect x="0" y="0" width="${m.breite}" height="${m.tiefe}" class="gp-kante"/>
         ${masse}
       </svg>
+      ${fuss}
     </div>${hinweis}`;
+}
+
+/* ── Beete ziehen und aufziehen ───────────────────────────────────────────
+   Zeigergesten statt Maus-Ereignissen: derselbe Code bedient Finger und Maus.
+   Waehrend der Bewegung wird nur die Zeichnung angefasst – das Beet selbst
+   bekommt seine neuen Werte erst beim Loslassen. So entsteht kein halb
+   verschobener Zustand, wenn eine Geste abbricht, und der Plan muss nicht bei
+   jedem Pixel neu aufgebaut werden.
+   Das Raster von 25 cm ist bewusst grob: Im Garten misst niemand auf den
+   Zentimeter, und ohne Einrasten entstuenden krumme Werte wie 1,37 m.        */
+const PLAN_RASTER = 0.25;
+let planBearbeiten = false;
+let planZieh = null;
+
+function planBearbeitenUmschalten(){
+  planBearbeiten = !planBearbeiten;
+  renderBeetplan();
+}
+function einrasten(v){ return Math.round(v / PLAN_RASTER) * PLAN_RASTER; }
+function begrenzen(v, min, max){ return Math.min(max, Math.max(min, v)); }
+
+// Wie viele Meter ist ein Bildschirmpixel? Nur der Massstab der Zeichnung, nicht
+// ihre Lage. Gerechnet wird mit dem Abstand zum Startpunkt, nicht mit absoluten
+// Punkten: Verschiebt sich der Plan waehrend des Ziehens – etwa weil die
+// Massanzeige eine Zeile mehr braucht – bliebe eine Lage-Rechnung sonst an der
+// alten Position haengen und das Beet spraenge weg.
+function planSkala(svg){
+  const m = svg.getScreenCTM();
+  if(!m || !m.a || !m.d) return null;
+  return { x: 1/m.a, y: 1/m.d };
+}
+
+function planAnzeige(txt){
+  const el = document.getElementById('gpAnzeige');
+  if(el) el.textContent = txt;
+}
+
+// Wird nach jedem Neuzeichnen aufgerufen: das SVG ist dann ein neues Element.
+function planZiehBinden(){
+  const svg = document.querySelector('.gp-svg.bearb');
+  if(!svg) return;
+  svg.addEventListener('pointerdown', planZiehStart);
+  svg.addEventListener('pointermove', planZiehBewegen);
+  svg.addEventListener('pointerup', planZiehEnde);
+  svg.addEventListener('pointercancel', planZiehAbbruch);
+}
+
+function planZiehStart(ev){
+  const svg = ev.currentTarget;
+  const g = ev.target.closest('.gp-beet');
+  if(!g) return;
+  const beet = (state.beete||[]).find(b => String(b.id) === g.dataset.id);
+  if(!beet) return;
+  const skala = planSkala(svg);
+  if(!skala) return;
+  ev.preventDefault();
+  planZieh = {
+    svg, g, beet, skala,
+    modus: ev.target.classList.contains('gp-griff') ? 'groesse' : 'lage',
+    start: { x: ev.clientX, y: ev.clientY },
+    geo: geo(beet),
+    texte: Array.from(g.querySelectorAll('text'))
+  };
+  g.classList.add('zieht');
+  try{ svg.setPointerCapture(ev.pointerId); }catch(e){}
+}
+
+function planZiehBewegen(ev){
+  if(!planZieh) return;
+  ev.preventDefault();
+  // Weg des Fingers seit dem Aufsetzen, in Metern
+  const dx = (ev.clientX - planZieh.start.x) * planZieh.skala.x;
+  const dy = (ev.clientY - planZieh.start.y) * planZieh.skala.y;
+  const f = garten().flaeche || {};
+  const breite = +f.breite||0, tiefe = +f.tiefe||0;
+  const a = planZieh.geo;
+  const rect = planZieh.g.querySelector('rect');
+  const griff = planZieh.g.querySelector('.gp-griff');
+
+  if(planZieh.modus === 'lage'){
+    // Verschieben: das Beet bleibt ganz im Garten, es wandert nicht hinaus.
+    const x = begrenzen(einrasten(a.x + dx), 0, Math.max(0, breite - a.b));
+    const y = begrenzen(einrasten(a.y + dy), 0, Math.max(0, tiefe  - a.t));
+    planZieh.neu = { x, y, b:a.b, t:a.t };
+    planZieh.g.setAttribute('transform', `translate(${x - a.x} ${y - a.y})`);
+    planAnzeige(`${zahl(x)} m von links, ${zahl(y)} m von oben`);
+  }else{
+    // Aufziehen an der unteren rechten Ecke; die obere linke bleibt, wo sie ist.
+    const b = begrenzen(einrasten(a.b + dx), PLAN_RASTER, Math.max(PLAN_RASTER, breite - a.x));
+    const t = begrenzen(einrasten(a.t + dy), PLAN_RASTER, Math.max(PLAN_RASTER, tiefe  - a.y));
+    planZieh.neu = { x:a.x, y:a.y, b, t };
+    rect.setAttribute('width', b);
+    rect.setAttribute('height', t);
+    if(griff){
+      griff.setAttribute('x', a.x + b - (+griff.getAttribute('width')));
+      griff.setAttribute('y', a.y + t - (+griff.getAttribute('height')));
+    }
+    // Die Beschriftung sitzt auf der alten Mitte; waehrend des Ziehens stoert sie.
+    planZieh.texte.forEach(el => el.style.opacity = 0);
+    planAnzeige(`${zahl(b)} × ${zahl(t)} m`);
+  }
+}
+
+function planZiehEnde(ev){
+  if(!planZieh) return;
+  const { beet, neu } = planZieh;
+  try{ planZieh.svg.releasePointerCapture(ev.pointerId); }catch(e){}
+  planZieh = null;
+  if(neu){
+    beet.geo = { x:neu.x, y:neu.y, b:neu.b, t:neu.t };
+    speichern();
+  }
+  renderBeetplan();   // einmal sauber neu zeichnen, mit richtig sitzender Schrift
+  if(neu) planAnzeige(`${esc(beet.name||'Beet')}: ${zahl(neu.b)} × ${zahl(neu.t)} m, `
+    + `${zahl(neu.x)} m von links, ${zahl(neu.y)} m von oben`);
+}
+
+// Abgebrochene Geste (Anruf, zweiter Finger): nichts uebernehmen, alles zurueck.
+function planZiehAbbruch(){
+  if(!planZieh) return;
+  planZieh = null;
+  renderBeetplan();
 }
 
 // Maßzahlen lesbar: 3 statt 3.0, 1,2 statt 1.2
@@ -4716,6 +4878,7 @@ function renderBeetplan(){
   }
   h += '</div></div>';
   document.getElementById('planWrap').innerHTML = h;
+  planZiehBinden();   // das SVG ist nach jedem Neuzeichnen ein neues Element
   // M1: Kompass-Rotation aus state.garten.nordRichtung
   const g = document.querySelector('#page-beetplan .compass-box svg g');
   // Ältere Gärten haben kein Feld nordRichtung – ohne Rückfallwert entstünde
