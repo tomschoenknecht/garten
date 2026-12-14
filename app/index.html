@@ -687,7 +687,29 @@ body{
 .gp-beet.zieht .gp-flaeche{stroke:var(--moss-d);stroke-width:calc(var(--gp-strich)*3)}
 .gp-griff{fill:var(--cream);stroke:var(--moss-d);stroke-width:calc(var(--gp-strich)*1.5);
   cursor:nwse-resize}
-.gp-kopf{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 2px 10px}
+/* Freie Flächen: Untergrund, deshalb matter und ohne kräftige Kante. */
+.gp-freiflaeche{stroke:rgba(0,0,0,.12);stroke-width:var(--gp-strich);fill-opacity:.65}
+.gp-frei{cursor:default}
+.gp-svg.bearb .gp-frei{cursor:grab}
+.gp-freitext{fill:#fff;text-anchor:middle;opacity:.85;paint-order:stroke;
+  stroke:rgba(0,0,0,.25);stroke-width:var(--gp-strich);pointer-events:none}
+.gp-weg rect{fill:var(--cream);stroke:#a33;stroke-width:calc(var(--gp-strich)*1.5)}
+.gp-weg line{stroke:#a33;stroke-width:calc(var(--gp-strich)*2);stroke-linecap:round}
+.gp-weg{cursor:pointer}
+/* Bauart: Hochbeet mit kräftigem Rahmen, Gewächshaus hell und durchscheinend. */
+.bau-hochbeet .gp-flaeche{stroke:#7a5c3e;stroke-width:calc(var(--gp-strich)*5)}
+.bau-gewaechshaus .gp-flaeche{stroke:#eaf2f6;stroke-width:calc(var(--gp-strich)*4);fill-opacity:.55}
+.gp-glas{stroke:#eaf2f6;stroke-width:calc(var(--gp-strich)*1.5);opacity:.8;pointer-events:none}
+.bau-kuebel .gp-flaeche{stroke:#8a6a4a;stroke-width:calc(var(--gp-strich)*3)}
+.ans-schalter{display:inline-flex;gap:2px;background:rgba(122,92,62,.12);border-radius:999px;
+  padding:3px;margin-bottom:14px}
+.ans-btn{border:0;background:none;border-radius:999px;padding:7px 18px;font-size:13.5px;
+  font-weight:600;color:var(--muted);cursor:pointer}
+.ans-btn.active{background:var(--cream);color:var(--moss-d);box-shadow:var(--shadow)}
+.gp-kopf{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 2px 10px}
+.gp-add{border:1px solid rgba(122,92,62,.3);background:none;border-radius:999px;
+  padding:5px 12px;font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer}
+.gp-add:hover{border-color:var(--moss);color:var(--moss-d)}
 .gp-anzeige{font-size:12.5px;color:var(--muted);line-height:1.4;margin:10px 2px 0;min-height:2.8em}
 .gp-name{fill:#fff;text-anchor:middle;font-weight:700;paint-order:stroke;
   stroke:rgba(0,0,0,.33);stroke-width:calc(var(--gp-strich)*2);pointer-events:none}
@@ -1473,7 +1495,7 @@ let BEETPROFILE = {
    ════════════════════════════════════════════════════════ */
 const STORE_KEY = 'gartenapp_v4';
 // Sichtbare Versionsnummer (Cloud-Menü + Konsole) – zum Prüfen, ob ein Gerät den neuen Stand lädt
-const APP_VERSION = 'Version 14.12.2026-3';
+const APP_VERSION = 'Version 14.12.2026-4';
 // TEMPORÄR AUS: Bezahlfunktion (Abo-Menü, Upgrade-Modal, Checkout, Promo-Code) ist
 // vollständig ausgeblendet. Zum Wiedereinschalten genügt `true` – der komplette Code
 // bleibt erhalten, es wird nichts gelöscht. Achtung: Die KI-Limits werden serverseitig
@@ -1635,6 +1657,54 @@ function geo(beet){
   return { x:+g.x||0, y:+g.y||0, b:+g.b||0, t:+g.t||0 };
 }
 function beetVermessen(beet){ const g = geo(beet); return g.b > 0 && g.t > 0; }
+
+/* ── Bauart und freie Flächen ────────────────────────────────────────────
+   Die Bauart sagt, was für ein Ding das Beet ist. Sie ist bewusst getrennt von
+   profil.anbau (Freiland, Folientunnel, Schutznetz): das beschreibt den Schutz
+   über den Pflanzen, nicht das Beet darunter. Ein Hochbeet kann ein Netz tragen.
+   Nicht bepflanzte Flächen – Wege, Rasen, Terrasse – sind keine Beete: Sie haben
+   keine Kultur, keine Fruchtfolge, keine Fotos. Sie liegen im Garten und machen
+   ihn erkennbar, deshalb stehen sie bei den Gartendaten und nicht bei den Beeten. */
+const BAUART = {
+  beet:         {label:'Beet im Boden'},
+  hochbeet:     {label:'Hochbeet'},
+  gewaechshaus: {label:'Gewächshaus'},
+  kuebel:       {label:'Kübel oder Topf'}
+};
+function bauart(beet){ return (beet && BAUART[beet.bauart]) ? beet.bauart : 'beet'; }
+
+const FLAECHEN_ART = {
+  weg:      {label:'Weg',      farbe:'#cfc3ad'},
+  rasen:    {label:'Rasen',    farbe:'#8fae6b'},
+  terrasse: {label:'Terrasse', farbe:'#bdb4a6'}
+};
+function freieFlaechen(){
+  const g = garten();
+  if(!Array.isArray(g.flaechen)) g.flaechen = [];
+  return g.flaechen;
+}
+function flaecheAnlegen(art){
+  if(!FLAECHEN_ART[art]) return;
+  const f = garten().flaeche || {};
+  const breite = +f.breite||0, tiefe = +f.tiefe||0;
+  const liste = freieFlaechen();
+  const id = liste.reduce((max,x)=>Math.max(max, x.id||0), 0) + 1;
+  // In der Mitte und handlich groß anlegen – von dort zieht man sie an ihren Platz.
+  const b = Math.min(2, Math.max(PLAN_RASTER, breite/3));
+  const t = Math.min(1, Math.max(PLAN_RASTER, tiefe/3));
+  liste.push({ id, art, geo:{ x: einrasten(Math.max(0,(breite-b)/2)),
+                              y: einrasten(Math.max(0,(tiefe-t)/2)), b, t } });
+  speichern();
+  renderBeetplan();
+}
+function flaecheEntfernen(id){
+  const liste = freieFlaechen();
+  const i = liste.findIndex(x => String(x.id) === String(id));
+  if(i < 0) return;
+  liste.splice(i, 1);
+  speichern();
+  renderBeetplan();
+}
 // Für Eingabefelder: 0 heißt "nicht gesetzt" und bleibt leer, sonst mit Komma.
 function zahlOderLeer(n){ return (+n||0) > 0 ? zahl(n) : ''; }
 function gartenVermessen(){
@@ -1644,6 +1714,13 @@ function gartenVermessen(){
 // Zeigt der Plan überhaupt etwas? Erst dann tritt er an die Stelle der Liste.
 function planZeigbar(){
   return gartenVermessen() && (state.beete||[]).some(beetVermessen);
+}
+function setBeetBauart(index, art){
+  const b = state.beete[index];
+  if(!b || !BAUART[art]) return;
+  b.bauart = art;
+  speichern();
+  renderBeetplan();
 }
 function setBeetGeo(index, feld, wert){
   const b = state.beete[index];
@@ -1867,6 +1944,13 @@ function renderGeoBeeteListe(){
           </div>
         </div>
         <div class="geo-mass">
+          <div class="geo-edit-row full">
+            <label class="geo-edit-label">Bauart</label>
+            <select class="geo-edit-sel" onchange="setBeetBauart(${i}, this.value)">
+              ${Object.keys(BAUART).map(a=>`<option value="${a}"${bauart(b)===a?' selected':''}
+                >${esc(BAUART[a].label)}</option>`).join('')}
+            </select>
+          </div>
           <div class="geo-edit-label">Maß und Lage im Garten (Meter)</div>
           <div class="geo-edit-row">
             <div>
@@ -4608,6 +4692,33 @@ function gartenPlanHtml(){
   for(let y = schritt; y < m.tiefe; y += schritt)
     raster += `<line x1="0" y1="${y}" x2="${m.breite}" y2="${y}" class="gp-raster"/>`;
 
+  const griffM = m.schrift*0.9;
+  // Wege, Rasen und Terrassen liegen unter den Beeten: Sie sind der Untergrund,
+  // auf dem die Beete stehen, und dürfen sie nie verdecken.
+  let unten = '';
+  freieFlaechen().forEach(f=>{
+    const g = geo(f);
+    if(!(g.b > 0 && g.t > 0)) return;
+    const art = FLAECHEN_ART[f.art] || FLAECHEN_ART.weg;
+    const passt = g.b > m.schrift*2.6 && g.t > m.schrift*1.6;
+    unten += `<g class="gp-frei" data-art="flaeche" data-id="${f.id}">
+      <title>${esc(art.label)} · ${zahl(g.b)} × ${zahl(g.t)} m</title>
+      <rect x="${g.x}" y="${g.y}" width="${g.b}" height="${g.t}" rx="${m.schrift/4}"
+            fill="${art.farbe}" class="gp-freiflaeche"/>
+      ${passt ? `<text x="${g.x+g.b/2}" y="${g.y+g.t/2}" class="gp-freitext"
+            font-size="${m.schrift*0.8}" dy="${m.schrift*0.28}">${esc(art.label)}</text>` : ''}
+      ${planBearbeiten ? `<rect class="gp-griff" x="${g.x+g.b-griffM}" y="${g.y+g.t-griffM}"
+            width="${griffM}" height="${griffM}" rx="${griffM/4}"/>
+        <g class="gp-weg" onclick="event.stopPropagation();flaecheEntfernen(${f.id})">
+          <rect x="${g.x}" y="${g.y}" width="${griffM}" height="${griffM}" rx="${griffM/4}"/>
+          <line x1="${g.x+griffM*0.3}" y1="${g.y+griffM*0.3}"
+                x2="${g.x+griffM*0.7}" y2="${g.y+griffM*0.7}"/>
+          <line x1="${g.x+griffM*0.7}" y1="${g.y+griffM*0.3}"
+                x2="${g.x+griffM*0.3}" y2="${g.y+griffM*0.7}"/>
+        </g>` : ''}
+    </g>`;
+  });
+
   let flaechen = '';
   beete.forEach(beet=>{
     const g = geo(beet);
@@ -4625,12 +4736,21 @@ function gartenPlanHtml(){
       const s = String(txt||'');
       return s.length > max ? s.slice(0, Math.max(1, max-1)) + '…' : s;
     };
+    // Die Bauart bestimmt, wie das Beet gezeichnet wird: ein Kübel ist rund, ein
+    // Hochbeet hat einen kräftigen Rahmen, ein Gewächshaus einen hellen mit Sprossen.
+    const bau = bauart(beet);
+    const rx = bau === 'kuebel' ? Math.min(g.b, g.t)/2 : m.schrift/3;
+    const sprossen = bau === 'gewaechshaus'
+      ? `<line x1="${g.x}" y1="${g.y}" x2="${g.x+g.b}" y2="${g.y+g.t}" class="gp-glas"/>
+         <line x1="${g.x+g.b}" y1="${g.y}" x2="${g.x}" y2="${g.y+g.t}" class="gp-glas"/>` : '';
     // Im Bearbeiten-Modus öffnet ein Tipp nicht das Beet, sondern beginnt das Ziehen.
-    const griff = m.schrift*0.9;
-    flaechen += `<g class="gp-beet" data-id="${beet.id}"${planBearbeiten?'':` onclick="oeffneBeet(${beet.id})"`}>
-      <title>${esc(beet.name||'')}${kat?' · '+esc(kat.name):' · frei'} · ${zahl(g.b)} × ${zahl(g.t)} m</title>
-      <rect x="${g.x}" y="${g.y}" width="${g.b}" height="${g.t}" rx="${m.schrift/3}"
+    const griff = griffM;
+    flaechen += `<g class="gp-beet bau-${bau}" data-art="beet" data-id="${beet.id}"${planBearbeiten?'':` onclick="oeffneBeet(${beet.id})"`}>
+      <title>${esc(beet.name||'')}${kat?' · '+esc(kat.name):' · frei'} · ${zahl(g.b)} × ${zahl(g.t)} m
+        · ${esc(BAUART[bau].label)}</title>
+      <rect x="${g.x}" y="${g.y}" width="${g.b}" height="${g.t}" rx="${rx}"
             fill="${farbe}" class="${kat?'gp-flaeche':'gp-flaeche gp-leer'}"/>
+      ${sprossen}
       ${planBearbeiten ? `<rect class="gp-griff" x="${g.x+g.b-griff}" y="${g.y+g.t-griff}"
             width="${griff}" height="${griff}" rx="${griff/4}"/>` : ''}
       ${passt ? `<text x="${g.x+g.b/2}" y="${g.y+g.t/2}" class="gp-name"
@@ -4682,6 +4802,9 @@ function gartenPlanHtml(){
   const kopf = `<div class="gp-kopf">
       <button class="btn-link" onclick="planBearbeitenUmschalten()">${planBearbeiten
         ? 'Fertig' : 'Beete verschieben'}</button>
+      ${planBearbeiten ? Object.keys(FLAECHEN_ART).map(a=>
+        `<button class="gp-add" onclick="flaecheAnlegen('${a}')">+ ${FLAECHEN_ART[a].label}</button>`
+      ).join('') : ''}
     </div>`;
   const fuss = planBearbeiten
     ? `<div class="gp-anzeige" id="gpAnzeige">Beet ziehen zum Verschieben, Ecke unten
@@ -4694,6 +4817,7 @@ function gartenPlanHtml(){
            aria-label="Draufsicht des Gartens, ${zahl(m.breite)} mal ${zahl(m.tiefe)} Meter">
         <rect x="0" y="0" width="${m.breite}" height="${m.tiefe}" class="gp-grund"/>
         ${raster}
+        ${unten}
         ${flaechen}
         <rect x="0" y="0" width="${m.breite}" height="${m.tiefe}" class="gp-kante"/>
         ${masse}
@@ -4747,11 +4871,22 @@ function planZiehBinden(){
   svg.addEventListener('pointercancel', planZiehAbbruch);
 }
 
+// Das gezogene Ding: ein Beet oder eine freie Fläche. Beide tragen ihre Lage in
+// geo, deshalb braucht die Zieh-Logik den Unterschied nicht zu kennen.
+function planObjekt(g){
+  if(!g) return null;
+  const id = g.dataset.id;
+  return g.dataset.art === 'flaeche'
+    ? freieFlaechen().find(f => String(f.id) === id)
+    : (state.beete||[]).find(b => String(b.id) === id);
+}
+
 function planZiehStart(ev){
   const svg = ev.currentTarget;
-  const g = ev.target.closest('.gp-beet');
+  if(ev.target.closest('.gp-weg')) return;   // das Kreuz löscht, es zieht nicht
+  const g = ev.target.closest('.gp-beet, .gp-frei');
   if(!g) return;
-  const beet = (state.beete||[]).find(b => String(b.id) === g.dataset.id);
+  const beet = planObjekt(g);
   if(!beet) return;
   const skala = planSkala(svg);
   if(!skala) return;
@@ -4813,7 +4948,11 @@ function planZiehEnde(ev){
     speichern();
   }
   renderBeetplan();   // einmal sauber neu zeichnen, mit richtig sitzender Schrift
-  if(neu) planAnzeige(`${esc(beet.name||'Beet')}: ${zahl(neu.b)} × ${zahl(neu.t)} m, `
+  // Freie Flächen haben keinen Namen, sondern eine Art – sonst stünde hier "Beet"
+  // über einer Terrasse.
+  const wie = beet.art && FLAECHEN_ART[beet.art]
+    ? FLAECHEN_ART[beet.art].label : (beet.name || 'Beet');
+  if(neu) planAnzeige(`${wie}: ${zahl(neu.b)} × ${zahl(neu.t)} m, `
     + `${zahl(neu.x)} m von links, ${zahl(neu.y)} m von oben`);
 }
 
@@ -4827,6 +4966,28 @@ function planZiehAbbruch(){
 // Maßzahlen lesbar: 3 statt 3.0, 1,2 statt 1.2
 function zahl(n){
   return (Math.round((+n||0)*100)/100).toString().replace('.', ',');
+}
+
+/* ── Plan oder Liste ──────────────────────────────────────────────────────
+   Sobald der Garten vermessen ist, ist der Plan die Hauptansicht. Die Liste
+   bleibt einen Tipp entfernt und behält alles, was der Plan nicht zeigt: Foto,
+   Status und Pflegehinweis je Beet. Die Wahl merkt sich der Browser, damit nicht
+   bei jedem Öffnen wieder die eine Ansicht erscheint, die man gerade nicht will. */
+const BEETPLAN_ANSICHT_KEY = 'hortini_beetplan_ansicht';
+let beetplanAnsicht = (function(){
+  try{ return localStorage.getItem(BEETPLAN_ANSICHT_KEY) === 'liste' ? 'liste' : 'plan'; }
+  catch(e){ return 'plan'; }
+})();
+function setBeetplanAnsicht(welche){
+  beetplanAnsicht = welche === 'liste' ? 'liste' : 'plan';
+  try{ localStorage.setItem(BEETPLAN_ANSICHT_KEY, beetplanAnsicht); }catch(e){}
+  if(beetplanAnsicht === 'liste') planBearbeiten = false;   // Liste kennt kein Ziehen
+  renderBeetplan();
+}
+function ansichtUmschalterHtml(){
+  const knopf = (w, txt) => `<button class="ans-btn${beetplanAnsicht===w?' active':''}"
+    onclick="setBeetplanAnsicht('${w}')">${txt}</button>`;
+  return `<div class="ans-schalter">${knopf('plan','Plan')}${knopf('liste','Liste')}</div>`;
 }
 
 // Aufforderung, solange nichts zu zeichnen ist. Der Plan drängt sich nicht auf:
@@ -4864,9 +5025,17 @@ function renderBeetplan(){
   // gerutscht. Die Position im Garten ist das stabilere Kriterium.
   const strips = state.beete.slice(0, 12);
   const rowBeds = state.beete.slice(12);
-  // Über der Liste: der maßstäbliche Plan, sobald er etwas zeigen kann – sonst die
-  // Einladung, den Garten zu vermessen.
-  let h = planZeigbar() ? gartenPlanHtml() : planAufforderungHtml();
+  // Wer vermessen hat, sieht den Plan; wer nicht, die Liste. Beide bleiben über
+  // einen Umschalter erreichbar: Am Handy ist die Liste mit Foto, Status und
+  // Pflegehinweis oft die nützlichere Ansicht, und sie ersatzlos zu streichen
+  // wäre ein Rückschritt gewesen.
+  const zeigePlan = planZeigbar() && beetplanAnsicht === 'plan';
+  let h = planZeigbar() ? ansichtUmschalterHtml() : planAufforderungHtml();
+  if(zeigePlan){
+    document.getElementById('planWrap').innerHTML = h + gartenPlanHtml();
+    planZiehBinden();
+    return;
+  }
   h += '<div class="garden">';
   h += envLabelsHtml();
   h += '<div class="plan-beds">';
