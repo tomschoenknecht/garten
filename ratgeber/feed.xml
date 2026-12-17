@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
+<channel>
+<title>Hortini Ratgeber</title>
+<link>https://hortini.de/ratgeber/</link>
+<atom:link href="https://hortini.de/ratgeber/feed.xml" rel="self" type="application/rss+xml"/>
+<description>Gemüsegarten planen, säen, pflegen: Ratgeber von Hortini.</description>
+<language>de-de</language>
+<item>
+<title>Gemüse einlagern über den Winter: Temperatur, Feuchte und die häufigsten Fehler</title>
+<link>https://hortini.de/ratgeber/gemuese-einlagern/</link>
+<guid isPermaLink="true">https://hortini.de/ratgeber/gemuese-einlagern/</guid>
+<pubDate>Tue, 08 Sep 2026 07:00:00 GMT</pubDate>
+<description>Kartoffeln, Möhren, Zwiebeln, Kürbis und Kohl richtig lagern: die passenden Temperaturen und Luftfeuchten, was vorher zu tun ist und warum Äpfel getrennt gehören.</description>
+<enclosure url="https://hortini.de/ratgeber/pins/gemuese-einlagern.jpg" length="126768" type="image/jpeg"/>
+<media:content url="https://hortini.de/ratgeber/pins/gemuese-einlagern.jpg" medium="image" type="image/jpeg" width="1000" height="1500"/>
+</item>
+<item>
+<title>Welches Gemüse wächst im Schatten? Die ehrliche Liste</title>
+<link>https://hortini.de/ratgeber/gemuese-im-schatten/</link>
+<guid isPermaLink="true">https://hortini.de/ratgeber/gemuese-im-schatten/</guid>
+<pubDate>Tue, 08 Sep 2026 07:00:00 GMT</pubDate>
+<description>Halbschatten, Vollschatten, Baumschatten: welches Gemüse mit wenig Sonne wirklich zurechtkommt, welches nicht, und wie du die Lichtstunden in deinem Beet zählst.</description>
+<enclosure url="https://hortini.de/ratgeber/pins/gemuese-im-schatten.jpg" length="192072" type="image/jpeg"/>
+<media:content url="https://hortini.de/ratgeber/pins/gemuese-im-schatten.jpg" medium="image" type="image/jpeg" width="1000" height="1500"/>
+</item>
+<item>
+<title>Pflanzabstände im Gemüsebeet: wie viele Pflanzen auf einen Quadratmeter passen</title>
+<link>https://hortini.de/ratgeber/pflanzabstaende/</link>
+<guid isPermaLink="true">https://hortini.de/ratgeber/pflanzabstaende/</guid>
+<pubDate>Tue, 08 Sep 2026 07:00:00 GMT</pubDate>
+<description>Abstandstabelle für 20 Gemüsearten mit Pflanzen pro Quadratmeter, dazu warum zu enges Säen der häufigste Anfängerfehler ist und wie richtig vereinzelt wird.</description>
+<enclosure url="https://hortini.de/ratgeber/pins/pflanzabstaende.jpg" length="202704" type="image/jpeg"/>
+<media:content url="https://hortini.de/ratgeber/pins/pflanzabstaende.jpg" medium="image" type="image/jpeg" width="1000" height="1500"/>
+</item>
+<item>
+<title>Bewässerung automatisieren im Urlaub – 5 Lösungen im Vergleich</title>
+<link>https://hortini.de/ratgeber/bewaesserung-urlaub/</link>
+<guid isPermaLink="true">https://hortini.de/ratgeber/bewaesserung-urlaub/</guid>
+<pubDate>Wed, 15 Jul 2026 07:00:00 GMT</pubDate>
+<description>Bewässerung im Urlaub automatisieren: 5 Systeme im ehrlichen Vergleich – Tropfschlauch, smarte Bewässerung, Olla-Tontöpfe, Flaschenaufsätze und der Nachbar. Mit Empfehlung je Szenario.</description>
+<enclosure url="https://hortini.de/ratgeber/pins/bewaesserung-urlaub.jpg" length="136888" type="image/jpeg"/>
+<media:content url="https://hortini.de/ratgeber/pins/bewaesserung-urlaub.jpg" medium="image" type="image/jpeg" width="1000" height="1500"/>
+</item>
+<item>
+<title>Schneckenschutz im Gemüsebeet – was wirklich hilft und was nur Mythos ist</title>
+<link>https://hortini.de/ratgeber/schneckenschutz/</link>
+<guid isPermaLink="true">https://hortini.de/ratgeber/schneckenschutz/</guid>
+<pubDate>Wed, 15 Jul 2026 07:00:00 GMT</pubDate>
+<description>Schneckenschutz im Gemüsebeet: Was wirklich hilft (Schneckenkorn, Nematoden, Kragen) und was nur Mythos ist (Eierschalen, Kaffeesatz, Kupferband) – plus ein System, das hält.</description>
+<enclosure url="https://hortini.de/ratgeber/pins/schneckenschutz.jpg" length="103009" type="image/jpeg"/>
+<media:content url="https://hortini.de/ratgeber/pins/schneckenschutz.jpg" medium="image" type="image/jpeg" width="1000" height="1500"/>
+</item>
+<item>
+<title>Tomaten gehen trotz richtiger Pflege ein – 6 Ursachen</title>
+<link>https://hortini.de/ratgeber/tomaten-gehen-ein/</link>
+<guid isPermaLink="true">https://hortini.de/ratgeber/tomaten-gehen-ein/</guid>
+<pubDate>Wed, 15 Jul 2026 07:00:00 GMT</pubDate>
+<description>Tomaten gehen trotz Gießen und Düngen ein? Die 6 häufigsten Ursachen – von Braunfäule über Blütenendfäule bis pH-Wert – mit Symptom, Ursache und Sofortmaßnahme.</description>
+<enclosure url="https://hortini.de/ratgeber/pins/tomaten-gehen-ein.jpg" length="129716" type="image/jpeg"/>
+<media:content url="https://hortini.de/ratgeber/pins/tomaten-gehen-ein.jpg" medium="image" type="image/jpeg" width="1000" height="1500"/>
+</item>
+</channel>
+</rss>
