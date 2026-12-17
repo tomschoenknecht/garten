@@ -1511,7 +1511,7 @@ const APP_VERSION = 'Version 14.12.2026-4';
 // bleibt erhalten, es wird nichts gelöscht. Achtung: Die KI-Limits werden serverseitig
 // in der Supabase-Funktion `ki-proxy` durchgesetzt und sind hiervon NICHT betroffen;
 // erreicht jemand das Limit, erscheint eine sachliche Meldung statt eines Kaufangebots.
-const BEZAHLUNG_AKTIV = false;
+const BEZAHLUNG_AKTIV = true;
 // Kostenloses KI-Kontingent. Muss mit LIMITS.free.total in der Supabase-Funktion
 // `ki-proxy` übereinstimmen – dort wird das Limit tatsächlich durchgesetzt, hier
 // wird es nur angezeigt. Wer den einen Wert ändert, muss den anderen mitziehen.
