@@ -1512,7 +1512,8 @@ const APP_VERSION = 'Version 14.12.2026-4';
 // bleibt erhalten, es wird nichts gelöscht. Achtung: Die KI-Limits werden serverseitig
 // in der Supabase-Funktion `ki-proxy` durchgesetzt und sind hiervon NICHT betroffen;
 // erreicht jemand das Limit, erscheint eine sachliche Meldung statt eines Kaufangebots.
-const BEZAHLUNG_AKTIV = false;
+// Testzugang für den Testkauf (17.12.2026): ?bezahltest=1 schaltet die Bezahlung nur in diesem Tab ein. Nach dem Test wieder entfernen.
+const BEZAHLUNG_AKTIV = false || (()=>{ try{ if(new URLSearchParams(location.search).has('bezahltest')) sessionStorage.setItem('bezahltest','1'); return sessionStorage.getItem('bezahltest')==='1'; }catch(e){ return false; } })();
 // Kostenloses KI-Kontingent. Muss mit LIMITS.free.total in der Supabase-Funktion
 // `ki-proxy` übereinstimmen – dort wird das Limit tatsächlich durchgesetzt, hier
 // wird es nur angezeigt. Wer den einen Wert ändert, muss den anderen mitziehen.
