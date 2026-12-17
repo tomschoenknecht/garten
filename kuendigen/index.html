@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Verträge hier kündigen | Hortini</title>
+<meta name="description" content="Hortini-Abo online kündigen, ohne Anmeldung.">
+<link rel="canonical" href="https://hortini.de/kuendigen/">
+<meta name="robots" content="noindex, follow">
+<meta name="theme-color" content="#3d6621">
+<link rel="icon" href="../app/icon-192.png">
+<link rel="stylesheet" href="../ratgeber/ratgeber.css">
+<script>
+(function(){var t=localStorage.getItem('gp-theme');if(t)document.documentElement.setAttribute('data-theme',t);})();
+</script>
+<style>
+.kf label{display:block;font-size:16px;margin:0 0 6px}
+.kf input[type=text],.kf input[type=email],.kf input[type=date],.kf textarea{width:100%;font:inherit;font-size:17px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--card,#fff);color:var(--text)}
+.kf textarea{min-height:90px}
+.kf .feld{margin:0 0 22px}
+.kf .wahl label{display:flex;gap:10px;align-items:flex-start;margin-bottom:8px}
+.kf .wahl input{margin-top:5px}
+.kf button{font:inherit;font-size:17px;font-weight:700;padding:13px 22px;border:none;border-radius:8px;background:var(--accent);color:#fff;cursor:pointer}
+.kf button:disabled{opacity:.6;cursor:wait}
+.kf .fehler{color:#b3261e;margin-top:12px}
+.bestaetigung{border:1px solid var(--border);border-radius:10px;padding:20px 22px}
+.bestaetigung dt{font-weight:700;margin-top:10px}
+.bestaetigung dd{margin:2px 0 0}
+@media print{.nav,footer,.kf,.nur-bildschirm{display:none}}
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <a class="nav-brand" href="../">Hortini</a>
+  <a class="nav-cta" href="../app/">App öffnen</a>
+</header>
+
+<div class="wrap">
+<article>
+  <div class="eyebrow">Rechtliches</div>
+  <h1>Verträge hier kündigen</h1>
+
+  <div id="formularTeil">
+  <p class="lead">Hier kündigst du dein Hortini-Abo, ohne dich anzumelden. Du bekommst die Bestätigung sofort auf dieser Seite und zusätzlich per E-Mail.</p>
+
+  <form class="kf" id="kf" novalidate>
+    <div class="feld">
+      <label for="name">Dein Name</label>
+      <input type="text" id="name" autocomplete="name" required>
+    </div>
+    <div class="feld">
+      <label for="email">E-Mail-Adresse, mit der du bei Hortini angemeldet bist</label>
+      <input type="email" id="email" autocomplete="email" required>
+    </div>
+    <div class="feld wahl">
+      <p>Art der Kündigung</p>
+      <label><input type="radio" name="art" value="ordentlich" checked> Ordentliche Kündigung</label>
+      <label><input type="radio" name="art" value="ausserordentlich"> Außerordentliche Kündigung aus wichtigem Grund</label>
+    </div>
+    <div class="feld" id="grundFeld" hidden>
+      <label for="grund">Wichtiger Grund</label>
+      <textarea id="grund"></textarea>
+    </div>
+    <div class="feld wahl">
+      <p>Zeitpunkt</p>
+      <label><input type="radio" name="zeitpunkt" value="naechstmoeglich" checked> Zum nächstmöglichen Zeitpunkt</label>
+      <label><input type="radio" name="zeitpunkt" value="datum"> Zu einem bestimmten Datum</label>
+    </div>
+    <div class="feld" id="datumFeld" hidden>
+      <label for="datum">Gewünschtes Datum</label>
+      <input type="date" id="datum">
+    </div>
+    <button type="submit" id="senden">Jetzt kündigen</button>
+    <p class="fehler" id="fehler" role="alert"></p>
+  </form>
+  </div>
+
+  <div id="bestaetigungTeil" hidden>
+    <p class="lead">Deine Kündigung ist bei uns eingegangen.</p>
+    <dl class="bestaetigung" id="bestaetigung"></dl>
+    <p>Wir schicken dir eine Bestätigung an die angegebene E-Mail-Adresse, darin steht auch, wann dein Abo endet. Bis dahin kannst du alle Funktionen weiter nutzen. Danach geht Hortini kostenlos weiter, deine Beete bleiben erhalten.</p>
+    <p class="nur-bildschirm kf"><button type="button" onclick="window.print()">Bestätigung drucken oder als PDF speichern</button></p>
+  </div>
+
+  <hr class="sep">
+  <p>Du kannst auch in der App über „Abo verwalten“ kündigen oder eine E-Mail an <a href="mailto:tom.schoenknecht@googlemail.com">tom.schoenknecht@googlemail.com</a> schreiben. Wie lange ein Abo läuft, steht in den <a href="../agb/">AGB</a>.</p>
+
+<script>
+(function(){
+  var SB_URL='https://jftlhxeriuebvhajsyhm.supabase.co';
+  var SB_KEY='sb_publishable_j6ceUuqyJ2EKM1_E8AkJZw_LAw1aPgc';
+  var f=document.getElementById('kf');
+  function wert(n){var e=f.querySelector('input[name='+n+']:checked');return e?e.value:'';}
+  f.addEventListener('change',function(){
+    document.getElementById('grundFeld').hidden = wert('art')!=='ausserordentlich';
+    document.getElementById('datumFeld').hidden = wert('zeitpunkt')!=='datum';
+  });
+  f.addEventListener('submit',async function(ev){
+    ev.preventDefault();
+    var fe=document.getElementById('fehler'); fe.textContent='';
+    var d={name:document.getElementById('name').value.trim(),email:document.getElementById('email').value.trim(),
+      art:wert('art'),grund:document.getElementById('grund').value.trim(),zeitpunkt:wert('zeitpunkt'),datum:document.getElementById('datum').value};
+    if(!d.name){fe.textContent='Bitte gib deinen Namen an.';return;}
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)){fe.textContent='Bitte gib eine gültige E-Mail-Adresse an.';return;}
+    if(d.art==='ausserordentlich'&&!d.grund){fe.textContent='Bitte nenne den wichtigen Grund.';return;}
+    if(d.zeitpunkt==='datum'&&!d.datum){fe.textContent='Bitte wähle ein Datum.';return;}
+    var b=document.getElementById('senden'); b.disabled=true; b.textContent='Wird gesendet …';
+    try{
+      var r=await fetch(SB_URL+'/functions/v1/kuendigung',{method:'POST',headers:{'Content-Type':'application/json','apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY},body:JSON.stringify(d)});
+      var j=await r.json();
+      if(!r.ok||!j.ok) throw new Error(j.error||'Fehler');
+      var eingang=new Date(j.eingang);
+      var zeilen=[['Eingang',eingang.toLocaleDateString('de-DE')+', '+eingang.toLocaleTimeString('de-DE')+' Uhr'],['Vorgangsnummer',j.nummer],['Name',d.name],['E-Mail',d.email],
+        ['Art',d.art==='ordentlich'?'Ordentliche Kündigung':'Außerordentliche Kündigung'],
+        ['Zeitpunkt',d.zeitpunkt==='naechstmoeglich'?'Zum nächstmöglichen Zeitpunkt':'Zum '+new Date(d.datum).toLocaleDateString('de-DE')]];
+      if(d.art==='ausserordentlich') zeilen.push(['Grund',d.grund]);
+      var dl=document.getElementById('bestaetigung'); dl.innerHTML='';
+      zeilen.forEach(function(z){var dt=document.createElement('dt');dt.textContent=z[0];var dd=document.createElement('dd');dd.textContent=z[1];dl.appendChild(dt);dl.appendChild(dd);});
+      document.getElementById('formularTeil').hidden=true;
+      document.getElementById('bestaetigungTeil').hidden=false;
+      window.scrollTo(0,0);
+    }catch(e){
+      fe.textContent='Die Kündigung konnte gerade nicht gesendet werden. Bitte versuche es noch einmal oder schreib eine E-Mail an tom.schoenknecht@googlemail.com.';
+      b.disabled=false; b.textContent='Jetzt kündigen';
+    }
+  });
+})();
+</script>
+</article>
+</div>
+
+<footer>
+  <a href="../">Hortini</a> · <a href="../ratgeber/">Ratgeber</a> · <a href="../app/">App öffnen</a> · <a href="../impressum/">Impressum</a> · <a href="../datenschutz/">Datenschutz</a> · <a href="../agb/">AGB</a> · <a href="../widerruf/">Widerruf</a> · <a href="../kuendigen/">Verträge hier kündigen</a>
+</footer>
+
+</body>
+</html>

@@ -955,6 +955,11 @@ body{
         <p id="upgradeInfo" style="margin:6px 0 0;font-size:13px;color:var(--muted)"></p>
       </div>
       <div id="upgradeTiers" style="padding:16px 22px;display:flex;flex-direction:column;gap:12px">
+        <label id="upgradeZustimmung" style="display:flex;gap:10px;align-items:flex-start;font-size:12.5px;line-height:1.45;color:var(--muted);cursor:pointer">
+          <input type="checkbox" id="upgradeZustimmungBox" style="margin-top:2px;flex:none">
+          <span>Ich möchte, dass mein Abo sofort startet. Mir ist bekannt, dass ich bei einem Widerruf innerhalb von 14 Tagen den Anteil für die bis dahin genutzte Zeit bezahle. Es gelten die <a href="/agb/" target="_blank" rel="noopener">AGB</a> und die <a href="/widerruf/" target="_blank" rel="noopener">Widerrufsbelehrung</a>.</span>
+        </label>
+        <div id="upgradeZustimmungHinweis" style="display:none;font-size:12.5px;color:#c0392b;margin-top:-6px">Bitte bestätige zuerst den Hinweis oben.</div>
         <!-- Garten -->
         <div class="upgrade-tier-card" id="upgradeTierGarten">
           <div style="display:flex;justify-content:space-between;align-items:flex-start">
@@ -994,7 +999,7 @@ body{
         <div id="upgradeManageRow" style="display:none;margin-bottom:8px">
           <button onclick="oeffneKundenportal()" style="background:none;border:none;color:var(--moss);font-size:13px;cursor:pointer;text-decoration:underline">Abo verwalten / kündigen</button>
         </div>
-        <div style="font-size:11px;color:var(--muted)">Jahresabo · jederzeit kündbar · Kleinunternehmer gem. §19 UStG, keine MwSt.</div>
+        <div style="font-size:11px;color:var(--muted)">Jahresabo, im Voraus bezahlt. Kündbar zum Ende der ersten 12 Monate, danach mit einem Monat Frist. Kleinunternehmer nach § 19 UStG, keine MwSt.</div>
         <!-- Promo-Code -->
         <div style="margin-top:10px">
           <button onclick="togglePromoEingabe()" id="promoToggleBtn" style="background:none;border:none;color:var(--muted);font-size:12px;cursor:pointer;text-decoration:underline">Promo-Code einlösen</button>
@@ -1218,10 +1223,10 @@ body{
 
         <h5>9. Abonnement und Zahlungsabwicklung (Stripe)</h5>
         <p>Für kostenpflichtige Abonnements nutzen wir den Zahlungsdienstleister <strong>Stripe, Inc.</strong> (USA). Bei einem Kauf werden Name, E-Mail-Adresse und Zahlungsdaten an Stripe übermittelt und dort gespeichert. Die Übermittlung in die USA erfolgt auf Grundlage der EU-Standardvertragsklauseln. Stripe verarbeitet keine Gartendaten. Rechtsgrundlage der Verarbeitung ist Art. 6 Abs. 1 lit. b DSGVO (Vertragserfüllung). Weitere Informationen: <a href="https://stripe.com/de/privacy" target="_blank" rel="noopener">stripe.com/de/privacy</a>.</p>
-        <p>Für das Abo-Management (Kündigung, Planwechsel) steht dir das Stripe Customer Portal zur Verfügung, erreichbar über „Abo verwalten" im Benutzermenü.</p>
+        <p>Für das Abo-Management (Planwechsel, Zahlungsdaten) steht dir das Stripe Customer Portal zur Verfügung, erreichbar über „Abo verwalten“ im Benutzermenü. Kündigen kannst du jederzeit ohne Anmeldung unter <a href="/kuendigen/">hortini.de/kuendigen</a> oder in der App über „Abo verwalten“. Bei einer Kündigung über die Website speichern wir Name, E-Mail-Adresse, Art und Zeitpunkt der Kündigung, um sie auszuführen und dir zu bestätigen (Art. 6 Abs. 1 lit. b und c DSGVO). Die Angaben werden nach Ablauf der gesetzlichen Aufbewahrungsfristen gelöscht.</p>
 
         <h5>10. Widerrufsrecht (digitale Inhalte)</h5>
-        <p>Du hast das Recht, diesen Vertrag binnen 14 Tagen ohne Angabe von Gründen zu widerrufen. Die Widerrufsfrist beträgt 14 Tage ab dem Tag des Vertragsabschlusses. Mit dem Kauf stimmst du ausdrücklich zu, dass wir mit der Ausführung des Vertrags beginnen; dein Widerrufsrecht erlischt, sobald der Zugang vollständig freigeschaltet wurde und du die Nutzung aktiv begonnen hast (§ 356 Abs. 5 BGB). Zur Ausübung des Widerrufsrechts wende dich per E-Mail an tom.schoenknecht@googlemail.com.</p>
+        <p>Als Verbraucher hast du bei einem Abo ein Widerrufsrecht von 14 Tagen. Die vollständige Belehrung mit Muster-Formular steht unter <a href="/widerruf/">hortini.de/widerruf</a>.</p>
 
         <h5>11. Kontakt in Datenschutzfragen</h5>
         <p>Bei Fragen zum Datenschutz wende dich an: tom.schoenknecht@googlemail.com.</p>
@@ -1252,6 +1257,12 @@ body{
       <a href="#" onclick="oeffneLegal('impressum');return false">Impressum</a>
       <span class="footnote-sep">·</span>
       <a href="#" onclick="oeffneLegal('datenschutz');return false">Datenschutz</a>
+      <span class="footnote-sep">·</span>
+      <a href="/agb/" target="_blank" rel="noopener">AGB</a>
+      <span class="footnote-sep">·</span>
+      <a href="/widerruf/" target="_blank" rel="noopener">Widerruf</a>
+      <span class="footnote-sep">·</span>
+      <a href="/kuendigen/" target="_blank" rel="noopener">Verträge hier kündigen</a>
     </div>
   </div>
 </div>
@@ -5494,6 +5505,14 @@ async function einloesenPromoCode(){
 
 async function startCheckout(tier, btn){
   if(!BEZAHLUNG_AKTIV) return;   // Bezahlfunktion temporär aus – kein Checkout möglich
+  // Ausdrückliches Verlangen des sofortigen Beginns und Kenntnis der Wertersatzpflicht (§ 356 Abs. 4, § 357a Abs. 2 BGB)
+  const zustimmung = document.getElementById('upgradeZustimmungBox');
+  if(!zustimmung || !zustimmung.checked){
+    const h = document.getElementById('upgradeZustimmungHinweis'); if(h) h.style.display = 'block';
+    document.getElementById('upgradeZustimmung')?.scrollIntoView({block:'nearest'});
+    return;
+  }
+  document.getElementById('upgradeZustimmungHinweis').style.display = 'none';
   const { data: { session } } = await sb.auth.getSession();
   if(!session){ alert('Bitte zuerst anmelden.'); return; }
   if(btn){ btn.disabled = true; btn.textContent = 'Weiterleitung…'; }
@@ -5507,6 +5526,7 @@ async function startCheckout(tier, btn){
       },
       body: JSON.stringify({
         tier,
+        zustimmung: true,
         successUrl: window.location.origin + window.location.pathname + '?checkout=success',
         cancelUrl:  window.location.href,
       })
