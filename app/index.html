@@ -710,6 +710,16 @@ body{
 .gp-add{border:1px solid rgba(122,92,62,.3);background:none;border-radius:999px;
   padding:5px 12px;font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer}
 .gp-add:hover{border-color:var(--moss);color:var(--moss-d)}
+.gp-add.an{background:var(--moss);border-color:var(--moss);color:#fff}
+/* Schattenwurf: mehrere blasse Lagen übereinander ergeben die dunklen Ecken. */
+.gp-schatten{fill:#3b4a2e;fill-opacity:.13;pointer-events:none}
+.gp-objektflaeche{stroke:rgba(0,0,0,.3);stroke-width:calc(var(--gp-strich)*2)}
+.gp-objekt{cursor:default}
+.gp-svg.bearb .gp-objekt{cursor:grab}
+.gp-objekttext{fill:#fff;text-anchor:middle;font-weight:600;paint-order:stroke;
+  stroke:rgba(0,0,0,.35);stroke-width:var(--gp-strich)}
+.gp-svg.bearb .gp-objekttext{cursor:pointer;text-decoration:underline}
+.gp-hinweis div{margin-bottom:5px}
 .gp-anzeige{font-size:12.5px;color:var(--muted);line-height:1.4;margin:10px 2px 0;min-height:2.8em}
 .gp-name{fill:#fff;text-anchor:middle;font-weight:700;paint-order:stroke;
   stroke:rgba(0,0,0,.33);stroke-width:calc(var(--gp-strich)*2);pointer-events:none}
@@ -1505,7 +1515,7 @@ let BEETPROFILE = {
    ════════════════════════════════════════════════════════ */
 const STORE_KEY = 'gartenapp_v4';
 // Sichtbare Versionsnummer (Cloud-Menü + Konsole) – zum Prüfen, ob ein Gerät den neuen Stand lädt
-const APP_VERSION = 'Version 14.12.2026-4';
+const APP_VERSION = 'Version 17.12.2026-1';
 // TEMPORÄR AUS: Bezahlfunktion (Abo-Menü, Upgrade-Modal, Checkout, Promo-Code) ist
 // vollständig ausgeblendet. Zum Wiedereinschalten genügt `true` – der komplette Code
 // bleibt erhalten, es wird nichts gelöscht. Achtung: Die KI-Limits werden serverseitig
@@ -1688,6 +1698,144 @@ const FLAECHEN_ART = {
   rasen:    {label:'Rasen',    farbe:'#8fae6b'},
   terrasse: {label:'Terrasse', farbe:'#bdb4a6'}
 };
+/* ── Schattenwerfer ──────────────────────────────────────────────────────
+   Haus, Hecke, Baum und Zaun stehen nicht auf dem Boden herum, sie nehmen den
+   Beeten Licht. Deshalb haben sie als einzige Objekte eine Höhe. Aus Höhe,
+   Nordrichtung und Sonnenstand lässt sich ausrechnen, wie lange ein Beet im
+   Juni besonnt wird – genau die Angabe, die bisher von Hand geraten wurde.   */
+const SCHATTEN_ART = {
+  haus:  {label:'Haus',  hoehe:6,   farbe:'#9a8d7d'},
+  baum:  {label:'Baum',  hoehe:5,   farbe:'#6d8a52'},
+  hecke: {label:'Hecke', hoehe:1.8, farbe:'#7d9a62'},
+  zaun:  {label:'Zaun',  hoehe:1.5, farbe:'#a8906d'}
+};
+function schattenObjekte(){
+  const g = garten();
+  if(!Array.isArray(g.objekte)) g.objekte = [];
+  return g.objekte;
+}
+function objektAnlegen(art){
+  if(!SCHATTEN_ART[art]) return;
+  const f = garten().flaeche || {};
+  const breite = +f.breite||0, tiefe = +f.tiefe||0;
+  const liste = schattenObjekte();
+  const id = liste.reduce((max,x)=>Math.max(max, x.id||0), 0) + 1;
+  const b = Math.min(2, Math.max(PLAN_RASTER, breite/4));
+  const t = Math.min(1, Math.max(PLAN_RASTER, tiefe/5));
+  liste.push({ id, art, hoehe: SCHATTEN_ART[art].hoehe,
+    geo:{ x: einrasten(Math.max(0,(breite-b)/2)), y: 0, b, t } });
+  speichern();
+  renderBeetplan();
+}
+function objektEntfernen(id){
+  const liste = schattenObjekte();
+  const i = liste.findIndex(x => String(x.id) === String(id));
+  if(i < 0) return;
+  liste.splice(i, 1);
+  speichern();
+  renderBeetplan();
+}
+function objektHoehe(id){
+  const o = schattenObjekte().find(x => String(x.id) === String(id));
+  if(!o) return;
+  const art = SCHATTEN_ART[o.art] || SCHATTEN_ART.hecke;
+  const ein = prompt(`Wie hoch ist ${art.label.toLowerCase() === 'haus' ? 'das Haus' : 'die/der '+art.label} in Metern?`,
+    zahl(o.hoehe || art.hoehe));
+  if(ein === null) return;
+  const h = meterWert(ein);
+  if(!h){ alert('Eine Höhe über null wird gebraucht – sonst wirft nichts Schatten.'); return; }
+  o.hoehe = h;
+  speichern();
+  renderBeetplan();
+}
+
+/* ── Sonne und Schatten ──────────────────────────────────────────────────
+   Gerechnet wird für den Juni, die Zeit des stärksten Wachstums, zu fünf
+   Tageszeiten. Ein Beet, das zu allen fünf Zeiten Licht bekommt, steht voll in
+   der Sonne; eines, das überwiegend im Schatten liegt, ist ein Schattenbeet.
+   Die Rechnung ist bewusst einfach gehalten: Sonnenstand aus Breitengrad und
+   Tag, Schatten als liegendes Rechteck. Hügel, Dachschrägen und lichte Baum-
+   kronen kennt sie nicht – sie ersetzt das Hinsehen nicht, sondern das Raten. */
+const SCHATTEN_ZEITEN = [8, 10, 12, 14, 16];   // wahre Ortszeit
+const SCHATTEN_TAG = 172;                      // 21. Juni
+
+// Breitengrad: aus dem Geocoder des Wetterdienstes, wenn ein Ort eingetragen
+// ist. Sonst die Mitte Deutschlands – auf wenige Grad kommt es hier nicht an.
+function gartenBreite(){
+  if(_wetter && _wetter.lat != null && _wetter.ort === (garten().ort||'').trim()) return +_wetter.lat;
+  return 51;
+}
+
+// Sonnenhöhe und -azimut (0 = Norden, im Uhrzeigersinn) in Grad.
+function sonnenStand(breiteGrad, tagImJahr, stunde){
+  const r = Math.PI/180;
+  const dekl = 23.44 * Math.sin(r * 360/365 * (tagImJahr - 81));
+  const h = 15 * (stunde - 12);                       // Stundenwinkel
+  const sinAlt = Math.sin(r*breiteGrad)*Math.sin(r*dekl)
+               + Math.cos(r*breiteGrad)*Math.cos(r*dekl)*Math.cos(r*h);
+  const alt = Math.asin(Math.max(-1, Math.min(1, sinAlt))) / r;
+  let cosAz = (Math.sin(r*dekl) - sinAlt*Math.sin(r*breiteGrad))
+            / (Math.cos(r*alt)*Math.cos(r*breiteGrad));
+  cosAz = Math.max(-1, Math.min(1, cosAz));
+  let az = Math.acos(cosAz) / r;
+  if(h > 0) az = 360 - az;                            // nachmittags westlich
+  return { alt, az };
+}
+
+// Richtung, in die der Schatten auf dem Plan zeigt, und seine Länge je Meter
+// Höhe. Der Plan ist nicht nach Norden ausgerichtet, deshalb geht die
+// Nordrichtung des Gartens in die Drehung ein.
+function schattenRichtung(stunde){
+  const s = sonnenStand(gartenBreite(), SCHATTEN_TAG, stunde);
+  if(s.alt <= 3) return null;                         // Sonne zu tief: kein brauchbarer Wert
+  const r = Math.PI/180;
+  const winkel = (Number(garten().nordRichtung) || 0) + s.az + 180;
+  return { dx: Math.sin(r*winkel), dy: -Math.cos(r*winkel),
+           je: 1/Math.tan(r*s.alt), alt: s.alt };
+}
+
+// Liegt der Punkt zur gegebenen Stunde im Schatten eines Objekts?
+function imSchatten(px, py, stunde, objekte){
+  const ri = schattenRichtung(stunde);
+  if(!ri) return true;                                // keine Sonne = kein Licht
+  for(const o of objekte){
+    const g = geo(o), hoehe = +o.hoehe || 0;
+    if(!(g.b > 0 && g.t > 0 && hoehe > 0)) continue;
+    const laenge = hoehe * ri.je;
+    if(laenge <= 0) continue;
+    // Den Weg vom Punkt zurück zur Sonne abschreiten: trifft er das Objekt
+    // innerhalb der Schattenlänge, steht das Objekt im Licht.
+    for(let u = 0; u <= laenge; u += PLAN_RASTER){
+      const qx = px - ri.dx*u, qy = py - ri.dy*u;
+      if(qx >= g.x && qx <= g.x+g.b && qy >= g.y && qy <= g.y+g.t) return true;
+    }
+  }
+  return false;
+}
+
+// Anteil der Prüfzeiten, zu denen das Beet überwiegend in der Sonne liegt.
+function sonnenAnteil(beet){
+  const objekte = schattenObjekte().filter(o => (+o.hoehe||0) > 0 && beetVermessen(o));
+  if(!objekte.length) return 1;
+  const g = geo(beet);
+  // Neun Punkte über das Beet verteilt: ein Beet kann halb im Schatten liegen.
+  const punkte = [];
+  for(let i = 1; i <= 3; i++) for(let j = 1; j <= 3; j++)
+    punkte.push([g.x + g.b*i/4, g.y + g.t*j/4]);
+  let hell = 0;
+  SCHATTEN_ZEITEN.forEach(stunde=>{
+    const frei = punkte.filter(p => !imSchatten(p[0], p[1], stunde, objekte)).length;
+    hell += frei / punkte.length;
+  });
+  return hell / SCHATTEN_ZEITEN.length;
+}
+// Dieselben Stufen, die das Beet-Profil kennt.
+function sonnenStufe(anteil){
+  if(anteil >= 0.7) return 'voll';
+  if(anteil >= 0.35) return 'halb';
+  return 'schatten';
+}
+
 function freieFlaechen(){
   const g = garten();
   if(!Array.isArray(g.flaechen)) g.flaechen = [];
@@ -4729,6 +4877,24 @@ function gartenPlanHtml(){
     </g>`;
   });
 
+  // Schattenwürfe: je Prüfzeit ein blasses Polygon. Wo sich mehrere überlagern,
+  // wird es dunkler – das ist der Bereich, der den halben Tag im Schatten liegt.
+  let schatten = '';
+  const werfer = schattenObjekte().filter(o => (+o.hoehe||0) > 0 && beetVermessen(o));
+  if(planSonne && werfer.length){
+    SCHATTEN_ZEITEN.forEach(stunde=>{
+      const ri = schattenRichtung(stunde);
+      if(!ri) return;
+      werfer.forEach(o=>{
+        const g = geo(o), l = (+o.hoehe) * ri.je;
+        const ecken = [[g.x,g.y],[g.x+g.b,g.y],[g.x+g.b,g.y+g.t],[g.x,g.y+g.t]];
+        const alle = ecken.concat(ecken.map(p=>[p[0]+ri.dx*l, p[1]+ri.dy*l]));
+        schatten += `<polygon class="gp-schatten" points="${huelle(alle)
+          .map(p=>`${p[0].toFixed(2)},${p[1].toFixed(2)}`).join(' ')}"/>`;
+      });
+    });
+  }
+
   let flaechen = '';
   beete.forEach(beet=>{
     const g = geo(beet);
@@ -4771,6 +4937,34 @@ function gartenPlanHtml(){
     </g>`;
   });
 
+  // Schattenwerfer liegen über allem: Ein Haus steht nicht unter einem Beet.
+  let oben = '';
+  schattenObjekte().forEach(o=>{
+    const g = geo(o);
+    if(!(g.b > 0 && g.t > 0)) return;
+    const art = SCHATTEN_ART[o.art] || SCHATTEN_ART.hecke;
+    const passt = g.b > m.schrift*2.6 && g.t > m.schrift*1.4;
+    const rund = o.art === 'baum' ? Math.min(g.b, g.t)/2 : m.schrift/4;
+    oben += `<g class="gp-objekt" data-art="objekt" data-id="${o.id}">
+      <title>${esc(art.label)} · ${zahl(o.hoehe||art.hoehe)} m hoch</title>
+      <rect x="${g.x}" y="${g.y}" width="${g.b}" height="${g.t}" rx="${rund}"
+            fill="${art.farbe}" class="gp-objektflaeche"/>
+      ${passt ? `<text x="${g.x+g.b/2}" y="${g.y+g.t/2}" class="gp-objekttext"
+            font-size="${m.schrift*0.75}" dy="${m.schrift*0.26}"
+            ${planBearbeiten?`onclick="event.stopPropagation();objektHoehe(${o.id})"`:''}
+            >${esc(art.label)} ${zahl(o.hoehe||art.hoehe)} m</text>` : ''}
+      ${planBearbeiten ? `<rect class="gp-griff" x="${g.x+g.b-griffM}" y="${g.y+g.t-griffM}"
+            width="${griffM}" height="${griffM}" rx="${griffM/4}"/>
+        <g class="gp-weg" onclick="event.stopPropagation();objektEntfernen(${o.id})">
+          <rect x="${g.x}" y="${g.y}" width="${griffM}" height="${griffM}" rx="${griffM/4}"/>
+          <line x1="${g.x+griffM*0.3}" y1="${g.y+griffM*0.3}"
+                x2="${g.x+griffM*0.7}" y2="${g.y+griffM*0.7}"/>
+          <line x1="${g.x+griffM*0.7}" y1="${g.y+griffM*0.3}"
+                x2="${g.x+griffM*0.3}" y2="${g.y+griffM*0.7}"/>
+        </g>` : ''}
+    </g>`;
+  });
+
   // Maßzahlen an zwei Kanten, damit der Maßstab ohne Legende ablesbar ist.
   const masse = `<text x="${m.breite/2}" y="${-rand*0.35}" class="gp-mass"
       font-size="${m.schrift*0.85}">${zahl(m.breite)} m</text>
@@ -4804,6 +4998,15 @@ function gartenPlanHtml(){
     }
   }
   if(doppelt.length) zeilen += `<div>Liegen übereinander: ${esc(doppelt.join('; '))}.</div>`;
+  // Was die Schattenrechnung über die Beete sagt – und ein Weg, es zu übernehmen.
+  if(werfer.length && beete.length){
+    const wort = {voll:'Vollsonne', halb:'Halbschatten', schatten:'Schatten'};
+    const abweichend = beete.filter(b => sonnenStufe(sonnenAnteil(b)) !== beetProfil(b).sonne);
+    zeilen += `<div>Sonne im Juni laut Plan – ${beete.map(b =>
+        esc(b.name||'Beet') + ': ' + wort[sonnenStufe(sonnenAnteil(b))]).join(' · ')}.
+      ${abweichend.length ? `<button class="btn-link" onclick="sonneUebernehmen()">In die Beete übernehmen</button>`
+        : 'Das steht schon so in den Beeten.'}</div>`;
+  }
   const hinweis = zeilen ? `<div class="gp-hinweis">${zeilen}</div>` : '';
 
   // Der Knopf steht über, die Maßanzeige unter der Zeichnung. Sie wächst beim
@@ -4814,7 +5017,12 @@ function gartenPlanHtml(){
         ? 'Fertig' : 'Beete verschieben'}</button>
       ${planBearbeiten ? Object.keys(FLAECHEN_ART).map(a=>
         `<button class="gp-add" onclick="flaecheAnlegen('${a}')">+ ${FLAECHEN_ART[a].label}</button>`
+      ).join('') + Object.keys(SCHATTEN_ART).map(a=>
+        `<button class="gp-add" onclick="objektAnlegen('${a}')">+ ${SCHATTEN_ART[a].label}</button>`
       ).join('') : ''}
+      ${schattenObjekte().some(o=>(+o.hoehe||0)>0 && beetVermessen(o))
+        ? `<button class="gp-add${planSonne?' an':''}" onclick="planSonneUmschalten()">Schatten im Juni</button>`
+        : ''}
     </div>`;
   const fuss = planBearbeiten
     ? `<div class="gp-anzeige" id="gpAnzeige">Beet ziehen zum Verschieben, Ecke unten
@@ -4828,7 +5036,10 @@ function gartenPlanHtml(){
         <rect x="0" y="0" width="${m.breite}" height="${m.tiefe}" class="gp-grund"/>
         ${raster}
         ${unten}
+        <defs><clipPath id="gpRand"><rect x="0" y="0" width="${m.breite}" height="${m.tiefe}"/></clipPath></defs>
+        <g clip-path="url(#gpRand)">${schatten}</g>
         ${flaechen}
+        ${oben}
         <rect x="0" y="0" width="${m.breite}" height="${m.tiefe}" class="gp-kante"/>
         ${masse}
       </svg>
@@ -4846,11 +5057,45 @@ function gartenPlanHtml(){
    Zentimeter, und ohne Einrasten entstuenden krumme Werte wie 1,37 m.        */
 const PLAN_RASTER = 0.25;
 let planBearbeiten = false;
+let planSonne = false;
 let planZieh = null;
 
 function planBearbeitenUmschalten(){
   planBearbeiten = !planBearbeiten;
   renderBeetplan();
+}
+function planSonneUmschalten(){
+  planSonne = !planSonne;
+  renderBeetplan();
+}
+
+// Was der Plan über die Sonne weiß, in die Beet-Profile übertragen. Bewusst auf
+// Knopfdruck und nicht von selbst: Wer sein Beet kennt, soll nicht von einer
+// Rechnung überstimmt werden, die weder Dachschrägen noch lichte Kronen kennt.
+function sonneUebernehmen(){
+  const beete = (state.beete||[]).filter(beetVermessen);
+  const aenderungen = [];
+  beete.forEach(b=>{
+    const neu = sonnenStufe(sonnenAnteil(b));
+    const alt = beetProfil(b).sonne;
+    if(neu !== alt) aenderungen.push({ beet:b, alt, neu });
+  });
+  const wort = {voll:'Vollsonne', halb:'Halbschatten', schatten:'Schatten'};
+  if(!aenderungen.length){
+    alert('Die Sonnenangaben deiner Beete passen bereits zum Plan.');
+    return;
+  }
+  const liste = aenderungen.map(a=>`${a.beet.name||'Beet'}: ${wort[a.alt]} → ${wort[a.neu]}`).join('\n');
+  if(!confirm('Laut Plan ändert sich die Sonne bei '
+      + (aenderungen.length===1 ? 'einem Beet' : aenderungen.length+' Beeten') + ':\n\n'
+      + liste + '\n\nÜbernehmen?')) return;
+  aenderungen.forEach(a=>{
+    if(!a.beet.profil) a.beet.profil = Object.assign({}, beetProfil(a.beet));
+    a.beet.profil.sonne = a.neu;
+    if(BEETPROFILE[a.beet.id]) BEETPROFILE[a.beet.id].sonne = a.neu;
+  });
+  speichern();
+  render(); renderBeetplan();
 }
 function einrasten(v){ return Math.round(v / PLAN_RASTER) * PLAN_RASTER; }
 function begrenzen(v, min, max){ return Math.min(max, Math.max(min, v)); }
@@ -4886,15 +5131,16 @@ function planZiehBinden(){
 function planObjekt(g){
   if(!g) return null;
   const id = g.dataset.id;
-  return g.dataset.art === 'flaeche'
-    ? freieFlaechen().find(f => String(f.id) === id)
-    : (state.beete||[]).find(b => String(b.id) === id);
+  if(g.dataset.art === 'flaeche') return freieFlaechen().find(f => String(f.id) === id);
+  if(g.dataset.art === 'objekt')  return schattenObjekte().find(o => String(o.id) === id);
+  return (state.beete||[]).find(b => String(b.id) === id);
 }
 
 function planZiehStart(ev){
   const svg = ev.currentTarget;
   if(ev.target.closest('.gp-weg')) return;   // das Kreuz löscht, es zieht nicht
-  const g = ev.target.closest('.gp-beet, .gp-frei');
+  if(ev.target.classList.contains('gp-objekttext')) return;   // der Text setzt die Höhe
+  const g = ev.target.closest('.gp-beet, .gp-frei, .gp-objekt');
   if(!g) return;
   const beet = planObjekt(g);
   if(!beet) return;
@@ -4960,8 +5206,8 @@ function planZiehEnde(ev){
   renderBeetplan();   // einmal sauber neu zeichnen, mit richtig sitzender Schrift
   // Freie Flächen haben keinen Namen, sondern eine Art – sonst stünde hier "Beet"
   // über einer Terrasse.
-  const wie = beet.art && FLAECHEN_ART[beet.art]
-    ? FLAECHEN_ART[beet.art].label : (beet.name || 'Beet');
+  const wie = beet.art && (FLAECHEN_ART[beet.art] || SCHATTEN_ART[beet.art])
+    ? (FLAECHEN_ART[beet.art] || SCHATTEN_ART[beet.art]).label : (beet.name || 'Beet');
   if(neu) planAnzeige(`${wie}: ${zahl(neu.b)} × ${zahl(neu.t)} m, `
     + `${zahl(neu.x)} m von links, ${zahl(neu.y)} m von oben`);
 }
@@ -4971,6 +5217,23 @@ function planZiehAbbruch(){
   if(!planZieh) return;
   planZieh = null;
   renderBeetplan();
+}
+
+// Konvexe Hülle (Andrew): Ein Rechteck, das in eine Richtung verschoben wird,
+// ergibt als Schattenfläche die Hülle aus seinen acht Eckpunkten.
+function huelle(punkte){
+  const p = punkte.slice().sort((a,b)=> a[0]-b[0] || a[1]-b[1]);
+  const kreuz = (o,a,b) => (a[0]-o[0])*(b[1]-o[1]) - (a[1]-o[1])*(b[0]-o[0]);
+  const bau = (liste)=>{
+    const s = [];
+    for(const q of liste){
+      while(s.length >= 2 && kreuz(s[s.length-2], s[s.length-1], q) <= 0) s.pop();
+      s.push(q);
+    }
+    s.pop();
+    return s;
+  };
+  return bau(p).concat(bau(p.slice().reverse()));
 }
 
 // Maßzahlen lesbar: 3 statt 3.0, 1,2 statt 1.2
