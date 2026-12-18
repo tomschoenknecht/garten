@@ -902,6 +902,7 @@ body{
       <button id="cloudMenuAbo" onclick="zeigeUpgradeModal(null)">Abo &amp; Limits</button>
       <button id="cloudMenuManage" style="display:none" onclick="oeffneKundenportal()">Abo verwalten</button>
       <button id="cloudMenuPromo" onclick="cloudMenuZu();zeigePromoModal()">Promo-Code einlösen</button>
+      <button id="cloudMenuTipps" onclick="gartentippsUmschalten()">Gartentipps per E-Mail: aus</button>
       <button onclick="fotosWiederherstellen()">Fotos wiederherstellen</button>
       <button onclick="sicherungWiederherstellen()">Sicherung wiederherstellen</button>
       <button onclick="bucketAufraeumen()">Speicher aufräumen</button>
@@ -1213,6 +1214,9 @@ body{
         </ul>
         <p>Diese Daten werden bei unserem Auftragsverarbeiter <strong>Supabase</strong> in einem Rechenzentrum innerhalb der <strong>Europäischen Union</strong> gespeichert. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO (Bereitstellung der von dir angeforderten Sync-Funktion) bzw. Art. 6 Abs. 1 lit. a DSGVO (Einwilligung). Die Daten werden gespeichert, bis du dein Konto bzw. die Inhalte löschst.</p>
 
+        <p><strong>Gartentipps per E-Mail (optional).</strong> Wenn du im Kontomenü „Gartentipps per E-Mail“ einschaltest, schicken wir dir etwa einmal im Monat Gartentipps und Neuigkeiten zu Hortini an die E-Mail-Adresse deines Kontos. Dazu speichern wir deine Einwilligung mit Zeitpunkt und Wortlaut in deinem Konto bei Supabase. Rechtsgrundlage ist Art. 6 Abs. 1 lit. a DSGVO. Du kannst die Einwilligung jederzeit mit Wirkung für die Zukunft widerrufen, im Kontomenü oder über den Link in jeder Mail.</p>
+        <p><strong>E-Mail-Versand.</strong> Gartentipps und Bestätigungen, etwa einer Kündigung, verschicken wir über den Dienst <strong>Resend</strong> (Resend, Inc., USA) als Auftragsverarbeiter, mit Versand über ein Rechenzentrum in Irland. Dabei werden deine E-Mail-Adresse und der Inhalt der Mail verarbeitet. Soweit dabei Daten in die USA gelangen, geschieht das auf Grundlage der EU-Standardvertragsklauseln.</p>
+
         <h5>5. KI-Funktionen (optional)</h5>
         <p>Die Anwendung bietet optionale KI-gestützte Funktionen: die Analyse deiner Beetfotos, die Auswertung deines Wachstumsverlaufs, das Ablesen von pH-Teststreifen sowie den Beet-Chat. Diese Funktionen laufen nur, wenn du sie <strong>aktiv auslöst</strong>, und setzen eine Anmeldung voraus.</p>
         <p>Dabei werden das betreffende <strong>Foto bzw. deine Chat-Nachricht sowie ein kurzer Kontext zu deinem Beet</strong> (z. B. Pflanzenart, Wachstumsphase, Standort, Bodenprofil, Wetterlage, deine Notizen) über unseren Server bei Supabase (EU) an <strong>Anthropic, PBC (USA)</strong> übermittelt und dort verarbeitet. Es findet eine Übermittlung in die USA statt. Rechtsgrundlage ist Art. 6 Abs. 1 lit. a DSGVO (deine Einwilligung durch aktives Auslösen der Funktion). Nach den Angaben von Anthropic werden über die Schnittstelle übermittelte Inhalte nicht zum Training der Modelle verwendet. Details siehe Datenschutzhinweise von Anthropic: <a href="https://www.anthropic.com/legal/privacy" target="_blank" rel="noopener">anthropic.com/legal/privacy</a>.</p>
@@ -1515,7 +1519,7 @@ let BEETPROFILE = {
    ════════════════════════════════════════════════════════ */
 const STORE_KEY = 'gartenapp_v4';
 // Sichtbare Versionsnummer (Cloud-Menü + Konsole) – zum Prüfen, ob ein Gerät den neuen Stand lädt
-const APP_VERSION = 'Version 17.12.2026-1';
+const APP_VERSION = 'Version 18.12.2026-1';
 // TEMPORÄR AUS: Bezahlfunktion (Abo-Menü, Upgrade-Modal, Checkout, Promo-Code) ist
 // vollständig ausgeblendet. Zum Wiedereinschalten genügt `true` – der komplette Code
 // bleibt erhalten, es wird nichts gelöscht. Achtung: Die KI-Limits werden serverseitig
@@ -5839,6 +5843,7 @@ async function onSession(session){
   if(cloudUser){
     document.getElementById('loginOverlay').style.display='none';
     gastHinweisEntfernen();
+    gartentippsAnzeigen();
     cloudStatus(''+kurzMail(cloudUser.email), 'on');
     if(syncLaeuft) return;
     syncLaeuft = true;
@@ -6130,6 +6135,29 @@ function cloudChipClick(){
     document.getElementById('loginOverlay').style.display='flex';
     setTimeout(()=>document.getElementById('loginEmail').focus(), 50);
   }
+}
+// Einwilligung in Gartentipps per E-Mail. Gespeichert in den Kontodaten (user_metadata)
+// mit Zeitpunkt und Wortlaut des Einwilligungstexts, damit sie nachweisbar ist.
+const TIPPS_TEXT = 'Ja, ich möchte etwa einmal im Monat Gartentipps und Neuigkeiten zu Hortini per E-Mail bekommen. Abbestellen geht jederzeit hier im Menü oder über den Link in jeder Mail.';
+function gartentippsAnzeigen(){
+  const b = document.getElementById('cloudMenuTipps'); if(!b || !cloudUser) return;
+  const an = !!(cloudUser.user_metadata||{}).gartentipps;
+  b.textContent = 'Gartentipps per E-Mail: ' + (an ? 'an' : 'aus');
+}
+async function gartentippsUmschalten(){
+  cloudMenuZu();
+  if(!sb || !cloudUser) return;
+  const an = !!(cloudUser.user_metadata||{}).gartentipps;
+  if(!an && !confirm(TIPPS_TEXT)) return;
+  if(an && !confirm('Gartentipps per E-Mail abbestellen?')) return;
+  const jetzt = new Date().toISOString();
+  const daten = an ? { gartentipps:false, gartentipps_bis:jetzt }
+                   : { gartentipps:true, gartentipps_seit:jetzt, gartentipps_text:TIPPS_TEXT };
+  const { data, error } = await sb.auth.updateUser({ data: daten });
+  if(error){ alert('Das hat nicht geklappt: ' + error.message); return; }
+  cloudUser = data.user;
+  gartentippsAnzeigen();
+  alert(an ? 'Abbestellt. Du bekommst keine Gartentipps mehr per E-Mail.' : 'Danke. Die Gartentipps kommen an ' + cloudUser.email + '.');
 }
 function cloudMenuZu(){ const m=document.getElementById('cloudMenu'); if(m) m.classList.remove('show'); }
 async function cloudLogout(){
