@@ -2435,7 +2435,7 @@ function wzSchritt3(){
   const klimaSelected = (k) => wzState.klima===k?'selected':'';
   document.getElementById('wzContent').innerHTML = `
     <div class="wz-eyebrow">Schritt 4 von 4</div>
-    <div class="wz-title">Wo gärtnerts du?</div>
+    <div class="wz-title">Wo gärtnerst du?</div>
     <div class="wz-sub">Ort und Klima helfen mir, Pflanzen besser einzuschätzen.</div>
     <input class="wz-ort-inp" type="text" id="wzOrtInp" placeholder="Deine Stadt (z.B. München)"
       value="${wzState.ort}" oninput="wzState.ort=this.value">
@@ -3284,6 +3284,12 @@ function schliesseDetail(){
   document.body.style.overflow='';
   detailId=null;
   render(); // Karten aktualisieren (Foto/Status)
+  // Auch den sichtbaren Reiter neu zeichnen, sonst zeigt z. B. der Beetplan
+  // nach einer Kulturwahl im Detail noch den alten Stand.
+  if(currentTab==='beetplan') renderBeetplan();
+  if(currentTab==='kalender') renderKalender();
+  if(currentTab==='pflege')   renderPflege();
+  if(currentTab==='planung')  renderPlanung();
 }
 
 function notizAendern(feld, wert){
