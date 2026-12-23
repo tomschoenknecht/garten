@@ -1000,6 +1000,11 @@ body{
             <li>Deine Fragen an uns werden zuerst beantwortet</li>
           </ul>
           <button id="upgradeBtn_gartenplus" class="lc-send" style="width:100%;margin-top:10px;background:var(--gold-d,#b8860b)" onclick="startCheckout('gartenplus', this)">Garten+ für 49 € im Jahr</button>
+          <div id="wechselBox" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
+            <div id="wechselText" style="font-size:13px;line-height:1.5"></div>
+            <button id="wechselBtn" class="lc-send" style="width:100%;margin-top:10px" onclick="planwechselBestaetigen()">Zahlungspflichtig auf Garten+ wechseln</button>
+            <button onclick="planwechselZu()" style="width:100%;margin-top:4px;background:none;color:var(--muted)">Abbrechen</button>
+          </div>
         </div>
         <label id="upgradeZustimmung" style="display:flex;gap:10px;align-items:flex-start;font-size:12.5px;line-height:1.45;color:var(--muted);cursor:pointer">
           <input type="checkbox" id="upgradeZustimmungBox" style="width:auto;margin:2px 0 0;padding:0;flex:none">
@@ -1520,7 +1525,7 @@ let BEETPROFILE = {
    ════════════════════════════════════════════════════════ */
 const STORE_KEY = 'gartenapp_v4';
 // Sichtbare Versionsnummer (Cloud-Menü + Konsole) – zum Prüfen, ob ein Gerät den neuen Stand lädt
-const APP_VERSION = 'Version 23.12.2026-1';
+const APP_VERSION = 'Version 23.12.2026-2';
 // TEMPORÄR AUS: Bezahlfunktion (Abo-Menü, Upgrade-Modal, Checkout, Promo-Code) ist
 // vollständig ausgeblendet. Zum Wiedereinschalten genügt `true` – der komplette Code
 // bleibt erhalten, es wird nichts gelöscht. Achtung: Die KI-Limits werden serverseitig
@@ -5604,6 +5609,16 @@ async function ladeTier(){
   const { data: profile } = await sb.from('profiles')
     .select('tier').eq('user_id', cloudUser.id).maybeSingle();
   userTier = profile?.tier || 'free';
+  // Zahlung zum Planwechsel wurde auf der Stripe-Seite nachgeholt: Plan übernehmen
+  if(localStorage.getItem(WECHSEL_OFFEN_KEY)){
+    if(userTier === 'garten'){
+      try{
+        const r = await aboWechsel({ aktion:'abgleich' });
+        if(r.status === 'fertig') userTier = 'gartenplus';
+        if(r.status !== 'zahlung_offen') localStorage.removeItem(WECHSEL_OFFEN_KEY);
+      }catch(e){ console.warn('Planwechsel-Abgleich', e); }
+    } else localStorage.removeItem(WECHSEL_OFFEN_KEY);
+  }
   const { data: usage } = await sb.from('usage')
     .select('count, reset_at').eq('user_id', cloudUser.id).eq('feature', 'ki_analyse').maybeSingle();
   if(userTier === 'free'){
@@ -5713,6 +5728,7 @@ function zeigeUpgradeModal(limitInfo, showSuccess){
     document.getElementById('upgradeBtn_gartenplus').style.display  = isPlus ? 'none' : '';
     document.getElementById('upgradeZustimmung').style.display     = isPlus ? 'none' : 'flex';
     document.getElementById('upgradeZustimmungHinweis').style.display = 'none';
+    planwechselZu();
     document.getElementById('upgradeManageRow').style.display       = isPaid ? '' : 'none';
   }
   modal.style.display = 'flex';
@@ -5793,6 +5809,16 @@ async function startCheckout(tier, btn){
   const { data: { session } } = await sb.auth.getSession();
   if(!session){ alert('Bitte zuerst anmelden.'); return; }
   const btnText = btn ? btn.textContent : '';
+  // Wer schon Garten hat, bekommt sein Abo umgestellt statt ein zweites dazu.
+  if(tier === 'gartenplus' && userTier === 'garten'){
+    if(btn){ btn.disabled = true; btn.textContent = 'Betrag wird berechnet…'; }
+    let r = null;
+    try{ r = await aboWechsel({ aktion:'vorschau' }); }
+    catch(e){ alert(e.message); }
+    if(btn){ btn.disabled = false; btn.textContent = btnText; }
+    if(!r) return;
+    if(r.status !== 'kein_abo'){ await planwechselErgebnis(r); return; }
+  }
   if(btn){ btn.disabled = true; btn.textContent = 'Weiterleitung…'; }
   try{
     const r = await fetch(SB_URL + '/functions/v1/create-checkout', {
@@ -5819,6 +5845,75 @@ async function startCheckout(tier, btn){
     if(btn){ btn.disabled = false; btn.textContent = btnText; }
     alert('Checkout-Fehler: ' + e.message);
   }
+}
+
+// ---------- Planwechsel Garten → Garten+ ----------
+const WECHSEL_OFFEN_KEY = 'hortini_wechsel_offen';
+let wechselStichtag = null;
+
+async function aboWechsel(daten){
+  const { data: { session } } = await sb.auth.getSession();
+  if(!session) throw new Error('Bitte zuerst anmelden.');
+  const r = await fetch(SB_URL + '/functions/v1/abo-wechsel', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer ' + session.access_token,
+      'apikey': SB_KEY,
+    },
+    body: JSON.stringify(daten)
+  });
+  const data = await r.json();
+  if(!r.ok) throw new Error(data.error || 'Der Wechsel hat nicht geklappt. Bitte versuche es später noch einmal.');
+  return data;
+}
+
+function planwechselZu(){
+  wechselStichtag = null;
+  document.getElementById('wechselBox').style.display = 'none';
+  const plus = document.getElementById('upgradeBtn_gartenplus');
+  plus.textContent = userTier === 'garten' ? 'Auf Garten+ wechseln' : 'Garten+ für 49 € im Jahr';
+  if(userTier !== 'gartenplus') plus.style.display = '';
+}
+
+async function planwechselErgebnis(r){
+  if(r.status === 'vorschau'){
+    const ende = new Date(r.ende * 1000).toLocaleDateString('de-DE');
+    const betrag = (r.betrag / 100).toLocaleString('de-DE', { style:'currency', currency:'EUR' });
+    wechselStichtag = r.stichtag;
+    document.getElementById('wechselText').textContent =
+      'Du zahlst heute ' + betrag + '. Das ist der Aufpreis bis zum ' + ende + ', dein Rest vom Plan Garten ist schon angerechnet. '
+      + (r.gekuendigt ? 'Deine Kündigung zum ' + ende + ' bleibt bestehen.' : 'Ab dem ' + ende + ' kostet Garten+ 49 € im Jahr. An Laufzeit und Kündigung ändert sich nichts.');
+    document.getElementById('wechselBox').style.display = '';
+    document.getElementById('upgradeBtn_gartenplus').style.display = 'none';
+    document.getElementById('wechselBtn').scrollIntoView({block:'center'});
+  } else if(r.status === 'zahlung_offen'){
+    localStorage.setItem(WECHSEL_OFFEN_KEY, '1');
+    if(r.url){ window.location.href = r.url; }
+    else alert('Die Zahlung ist noch offen. Du findest sie unter „Abo verwalten“.');
+  } else if(r.status === 'fertig'){
+    localStorage.removeItem(WECHSEL_OFFEN_KEY);
+    await ladeTier();
+    zeigeUpgradeModal(null, true);
+  } else {
+    alert('Zu deinem Konto wurde kein laufendes Abo gefunden.');
+  }
+}
+
+async function planwechselBestaetigen(){
+  if(!wechselStichtag) return;
+  const btn = document.getElementById('wechselBtn'), text = btn.textContent;
+  // Die Zustimmung kann nach der Vorschau wieder abgewählt worden sein.
+  if(!document.getElementById('upgradeZustimmungBox').checked){
+    const h = document.getElementById('upgradeZustimmungHinweis');
+    h.style.display = 'block'; h.scrollIntoView({block:'center'});
+    return;
+  }
+  btn.disabled = true; btn.textContent = 'Wird umgestellt…';
+  try{
+    await planwechselErgebnis(await aboWechsel({ aktion:'bestaetigen', stichtag: wechselStichtag, zustimmung: true }));
+  }catch(e){ alert(e.message); }
+  finally{ btn.disabled = false; btn.textContent = text; }
 }
 
 async function oeffneKundenportal(){
