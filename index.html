@@ -472,13 +472,15 @@ a:hover { text-decoration: underline; }
 }
 .pr-price span { font-size: 14px; font-weight: 400; color: var(--muted); }
 .pr-note { font-size: 12.5px; color: var(--muted); margin-bottom: 18px; }
+.pr-ki { font-size: 16px; font-weight: 700; color: var(--text); line-height: 1.35; }
+.pr-fuer { font-size: 13px; color: var(--muted); line-height: 1.5; margin: 5px 0 16px; }
 .pr-feats {
   list-style: none; flex: 1;
   display: flex; flex-direction: column; gap: 8px;
   margin-bottom: 20px;
 }
 .pr-feats li {
-  font-size: 13px; color: var(--muted);
+  font-size: 13px; color: var(--muted); text-align: left;
   display: flex; align-items: flex-start; gap: 7px;
 }
 .pr-feats li::before { content: '✓'; color: var(--accent); font-weight: 700; flex-shrink: 0; }
@@ -539,7 +541,7 @@ footer {
   justify-content: space-between; flex-wrap: wrap; gap: 10px;
 }
 .ft-brand { font-family: Georgia, serif; font-size: 14px; color: var(--muted); }
-.ft-links { display: flex; gap: 22px; list-style: none; }
+.ft-links { flex-wrap: wrap; justify-content: center; display: flex; gap: 22px; list-style: none; }
 .ft-links a { font-size: 13px; color: var(--muted); }
 .ft-links a:hover { color: var(--text); }
 
@@ -766,56 +768,55 @@ footer {
 <section class="sec pricing" id="preise">
   <div class="sec-inner" style="text-align:center">
     <div class="sec-label rev">Preise</div>
-    <h2 class="sec-h rev">Gratis anfangen. Upgraden wenn du mehr willst.</h2>
-    <p class="sec-sub rev" style="margin:0 auto 0">Alle Grundfunktionen kostenlos. Das Abo schaltet unbegrenzte KI-Features frei.</p>
+    <h2 class="sec-h rev">Der Gartenplaner ist gratis. Im Abo hilft dir die KI öfter.</h2>
+    <p class="sec-sub rev" style="margin:0 auto 0">Beete, Fotos, Kalender und Gieß-Hinweise sind in allen drei Plänen gleich. Der Unterschied ist, wie oft du die KI fragen kannst.</p>
+    <p class="sec-sub rev" style="margin:14px auto 0">Eine KI-Aktion ist zum Beispiel ein ausgewertetes Beetfoto, eine Chat-Nachricht an dein Beet oder ein Vorschlag für deine Saisonplanung.</p>
     <div class="pr-grid">
 
       <div class="pr-card rev">
         <div class="pr-tier">Gratis</div>
         <div class="pr-price">0 €</div>
-        <div class="pr-note">Für immer kostenlos</div>
+        <div class="pr-note">Dauerhaft kostenlos</div>
+        <p class="pr-ki">5 KI-Aktionen insgesamt</p>
+        <p class="pr-fuer">Zum Planen und um die KI einmal auszuprobieren.</p>
         <ul class="pr-feats">
-          <li>Unbegrenzte Beete &amp; Fotos</li>
-          <li>Cloud-Sync auf allen Geräten</li>
-          <li>Saison-Kalender &amp; Pflegehinweise</li>
-          <li>Bodenprofil &amp; Gieß-Hinweise</li>
-          <li>5 KI-Aktionen gesamt (Analyse oder Chat)</li>
-          <li class="off">Unbegrenzte KI-Aktionen</li>
-          <li class="off">Alle Chat-Stile (Theatralisch, Vertraut)</li>
+          <li>Unbegrenzt Beete und Fotos</li>
+          <li>Saison-Kalender und Pflegehinweise</li>
+          <li>Gieß-Hinweise nach Boden und Wetter</li>
+          <li>Auf allen deinen Geräten</li>
         </ul>
         <a href="https://hortini.de/app/" class="pr-btn out">Gratis starten</a>
       </div>
 
       <div class="pr-card feat-card rev">
-        <div class="pr-badge">Beliebteste Wahl</div>
         <div class="pr-tier">Garten</div>
         <div class="pr-price">29 €<span>/Jahr</span></div>
-        <div class="pr-note">2,42 € pro Monat · Jahresabo</div>
+        <div class="pr-note">Umgerechnet 2,42 € im Monat</div>
+        <p class="pr-ki">20 KI-Aktionen jeden Monat</p>
+        <p class="pr-fuer">Reicht zum Beispiel für 5 Beetfotos und 15 Chat-Nachrichten im Monat.</p>
         <ul class="pr-feats">
           <li>Alles aus Gratis</li>
-          <li>20 KI-Aktionen pro Monat</li>
-          <li>Beet-Chat in allen Stilen</li>
-          <li class="off">Unbegrenzte KI-Aktionen</li>
+          <li>Deine Beete antworten auf Wunsch auch theatralisch oder vertraut statt nur sachlich</li>
         </ul>
-        <a href="https://hortini.de/app/" class="pr-btn fill">Garten holen – 29 €/Jahr</a>
+        <a href="https://hortini.de/app/" class="pr-btn fill">Garten wählen</a>
       </div>
 
       <div class="pr-card rev">
-        <div class="pr-tier">Garten<span style="color:var(--accent)">+</span></div>
+        <div class="pr-tier">Garten+</div>
         <div class="pr-price">49 €<span>/Jahr</span></div>
-        <div class="pr-note">4,08 € pro Monat · Jahresabo</div>
+        <div class="pr-note">Umgerechnet 4,08 € im Monat</div>
+        <p class="pr-ki">KI-Aktionen ohne feste Grenze</p>
+        <p class="pr-fuer">Wenn du viele Beete hast oder oft mit ihnen chattest.</p>
         <ul class="pr-feats">
           <li>Alles aus Garten</li>
-          <li>Unbegrenzte KI-Aktionen (fair use)</li>
-          <li>Alle Chat-Stile inkl. Vertraut</li>
-          <li>Vorrangiger Support</li>
+          <li>Deine Fragen an uns werden zuerst beantwortet</li>
         </ul>
-        <a href="https://hortini.de/app/" class="pr-btn out">Garten+ holen – 49 €/Jahr</a>
+        <a href="https://hortini.de/app/" class="pr-btn out">Garten+ wählen</a>
       </div>
 
     </div>
-    <p class="pr-legal rev">Eine KI-Aktion ist eine Foto-Analyse, eine Wachstums-Auswertung, ein pH-Ablesen oder eine Chat-Nachricht.<br>
-      Jahresabo · Kleinunternehmer gem. §19 UStG, keine MwSt. · Zahlung sicher über Stripe</p>
+    <p class="pr-legal rev">Als KI-Aktion zählen auch die Wachstums-Auswertung und das Ablesen eines pH-Teststreifens. Im Plan Garten beginnt die Zählung jeden Monat neu, Übriges wird nicht angespart. Garten+ gilt für übliche private Nutzung.<br>
+      Jahresabo, im Voraus bezahlt. Kleinunternehmer gem. §19 UStG, keine MwSt. Zahlung über Stripe.</p>
   </div>
 </section>
 
