@@ -1015,6 +1015,7 @@ body{
       <div id="upgradeFooter" style="padding:10px 22px 18px;text-align:center">
         <div id="upgradeManageRow" style="display:none;margin-bottom:8px">
           <button onclick="oeffneKundenportal()" style="background:none;border:none;color:var(--moss);font-size:13px;cursor:pointer;text-decoration:underline">Abo verwalten / kündigen</button>
+          <a href="/widerrufen/" target="_blank" rel="noopener" style="display:block;padding:8px;color:var(--moss);font-size:13px;text-decoration:underline">Vertrag widerrufen</a>
         </div>
         <div style="font-size:11px;color:var(--muted)">Jahresabo, im Voraus bezahlt. Kündbar zum Ende der ersten 12 Monate, danach mit einem Monat Frist. Kleinunternehmer nach § 19 UStG, keine MwSt.</div>
         <!-- Promo-Code -->
@@ -1147,6 +1148,7 @@ body{
   </div>
   <div class="chat-msgs" id="chatMsgs"></div>
   <div class="chat-starters" id="chatStarters" style="display:none"></div>
+  <div style="font-size:12px;color:var(--muted);text-align:center;padding:4px 14px">Hier antwortet eine KI. Sie kann sich irren.</div>
   <div class="chat-input-row">
     <input class="chat-input" id="chatInput" type="text" placeholder="Schreib dein Beet an…" onkeydown="if(event.key==='Enter'){event.preventDefault();beetChatSenden()}">
     <button class="chat-send" id="chatSend" onclick="beetChatSenden()">&#8594;</button>
@@ -1181,7 +1183,7 @@ body{
 
         <h5>Kontakt</h5>
         <p>
-          E-Mail: tom.schoenknecht@googlemail.com
+          Telefon: 0179 6779851<br>E-Mail: tom.schoenknecht@googlemail.com
         </p>
 
         <h5>Umsatzsteuer</h5>
@@ -1194,7 +1196,7 @@ body{
         <p>Die Inhalte dieser Anwendung wurden mit Sorgfalt erstellt. Für die Richtigkeit, Vollständigkeit und Aktualität wird jedoch keine Gewähr übernommen. Pflegehinweise und Empfehlungen ersetzen keine fachkundige Beratung. Für Inhalte externer Links sind ausschließlich deren Betreiber verantwortlich.</p>
 
         <h5>EU-Streitschlichtung</h5>
-        <p>Die Europäische Kommission stellt eine Plattform zur Online-Streitbeilegung (OS) bereit: <a href="https://ec.europa.eu/consumers/odr/" target="_blank" rel="noopener">https://ec.europa.eu/consumers/odr/</a>. Zur Teilnahme an einem Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle sind wir nicht verpflichtet und nicht bereit.</p>
+        <p>Zur Teilnahme an einem Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle sind wir nicht verpflichtet und nicht bereit.</p>
       </div>
 
       <!-- DATENSCHUTZ -->
@@ -1224,7 +1226,7 @@ body{
         <p><strong>E-Mail-Versand.</strong> Gartentipps und Bestätigungen, etwa einer Kündigung, verschicken wir über den Dienst <strong>Resend</strong> (Resend, Inc., USA) als Auftragsverarbeiter, mit Versand über ein Rechenzentrum in Irland. Dabei werden deine E-Mail-Adresse und der Inhalt der Mail verarbeitet. Soweit dabei Daten in die USA gelangen, geschieht das auf Grundlage der EU-Standardvertragsklauseln.</p>
 
         <h5>5. KI-Funktionen (optional)</h5>
-        <p>Die Anwendung bietet optionale KI-gestützte Funktionen: die Analyse deiner Beetfotos, die Auswertung deines Wachstumsverlaufs, das Ablesen von pH-Teststreifen sowie den Beet-Chat. Diese Funktionen laufen nur, wenn du sie <strong>aktiv auslöst</strong>, und setzen eine Anmeldung voraus.</p>
+        <p>Die Anwendung bietet optionale KI-gestützte Funktionen: die Analyse deiner Beetfotos, die Auswertung deines Wachstumsverlaufs, das Ablesen von pH-Teststreifen, Vorschläge zur Saisonplanung sowie den Beet-Chat. Diese Funktionen laufen nur, wenn du sie <strong>aktiv auslöst</strong>, und setzen eine Anmeldung voraus.</p>
         <p>Dabei werden das betreffende <strong>Foto bzw. deine Chat-Nachricht sowie ein kurzer Kontext zu deinem Beet</strong> (z. B. Pflanzenart, Wachstumsphase, Standort, Bodenprofil, Wetterlage, deine Notizen) über unseren Server bei Supabase (EU) an <strong>Anthropic, PBC (USA)</strong> übermittelt und dort verarbeitet. Es findet eine Übermittlung in die USA statt. Rechtsgrundlage ist Art. 6 Abs. 1 lit. a DSGVO (deine Einwilligung durch aktives Auslösen der Funktion). Nach den Angaben von Anthropic werden über die Schnittstelle übermittelte Inhalte nicht zum Training der Modelle verwendet. Details siehe Datenschutzhinweise von Anthropic: <a href="https://www.anthropic.com/legal/privacy" target="_blank" rel="noopener">anthropic.com/legal/privacy</a>.</p>
 
         <h5>6. Wetterdaten (Open-Meteo)</h5>
@@ -1242,7 +1244,7 @@ body{
 
         <h5>9. Abonnement und Zahlungsabwicklung (Stripe)</h5>
         <p>Für kostenpflichtige Abonnements nutzen wir den Zahlungsdienstleister <strong>Stripe, Inc.</strong> (USA). Bei einem Kauf werden Name, E-Mail-Adresse und Zahlungsdaten an Stripe übermittelt und dort gespeichert. Die Übermittlung in die USA erfolgt auf Grundlage der EU-Standardvertragsklauseln. Stripe verarbeitet keine Gartendaten. Rechtsgrundlage der Verarbeitung ist Art. 6 Abs. 1 lit. b DSGVO (Vertragserfüllung). Weitere Informationen: <a href="https://stripe.com/de/privacy" target="_blank" rel="noopener">stripe.com/de/privacy</a>.</p>
-        <p>Für das Abo-Management (Planwechsel, Zahlungsdaten) steht dir das Stripe Customer Portal zur Verfügung, erreichbar über „Abo verwalten“ im Benutzermenü. Kündigen kannst du jederzeit ohne Anmeldung unter <a href="/kuendigen/">hortini.de/kuendigen</a> oder in der App über „Abo verwalten“. Bei einer Kündigung über die Website speichern wir Name, E-Mail-Adresse, Art und Zeitpunkt der Kündigung, um sie auszuführen und dir zu bestätigen (Art. 6 Abs. 1 lit. b und c DSGVO). Die Angaben werden nach Ablauf der gesetzlichen Aufbewahrungsfristen gelöscht.</p>
+        <p>Für das Abo-Management (Planwechsel, Zahlungsdaten) steht dir das Stripe Customer Portal zur Verfügung, erreichbar über „Abo verwalten“ im Benutzermenü. Kündigen kannst du jederzeit ohne Anmeldung unter <a href="/kuendigen/">hortini.de/kuendigen</a> oder in der App über „Abo verwalten“. Bei einer Kündigung über die Website speichern wir Name, E-Mail-Adresse, Art und Zeitpunkt der Kündigung, um sie auszuführen und dir zu bestätigen (Art. 6 Abs. 1 lit. b und c DSGVO). Die Angaben werden nach Ablauf der gesetzlichen Aufbewahrungsfristen gelöscht. Für den Widerruf über hortini.de/widerrufen speichern wir Name, E-Mail-Adresse, Vertrag und Zeitpunkt zu denselben Zwecken. Nach einem Kauf oder Planwechsel schicken wir dir eine Vertragsbestätigung per E-Mail.</p>
 
         <h5>10. Widerrufsrecht (digitale Inhalte)</h5>
         <p>Als Verbraucher hast du bei einem Abo ein Widerrufsrecht von 14 Tagen. Die vollständige Belehrung mit Muster-Formular steht unter <a href="/widerruf/">hortini.de/widerruf</a>.</p>
@@ -1251,7 +1253,7 @@ body{
         <p>Bei Fragen zum Datenschutz wende dich an: tom.schoenknecht@googlemail.com.</p>
       </div>
 
-      <div class="legal-stand">Stand: August 2026</div>
+      <div class="legal-stand">Stand: Dezember 2026</div>
     </div>
   </div>
 </div>
@@ -1280,6 +1282,8 @@ body{
       <a href="/agb/" target="_blank" rel="noopener">AGB</a>
       <span class="footnote-sep">·</span>
       <a href="/widerruf/" target="_blank" rel="noopener">Widerruf</a>
+      <span class="footnote-sep">·</span>
+      <a href="/widerrufen/" target="_blank" rel="noopener" style="text-decoration:underline">Vertrag widerrufen</a>
       <span class="footnote-sep">·</span>
       <a href="/kuendigen/" target="_blank" rel="noopener">Verträge hier kündigen</a>
     </div>
@@ -1525,7 +1529,7 @@ let BEETPROFILE = {
    ════════════════════════════════════════════════════════ */
 const STORE_KEY = 'gartenapp_v4';
 // Sichtbare Versionsnummer (Cloud-Menü + Konsole) – zum Prüfen, ob ein Gerät den neuen Stand lädt
-const APP_VERSION = 'Version 23.12.2026-2';
+const APP_VERSION = 'Version 23.12.2026-3';
 // TEMPORÄR AUS: Bezahlfunktion (Abo-Menü, Upgrade-Modal, Checkout, Promo-Code) ist
 // vollständig ausgeblendet. Zum Wiedereinschalten genügt `true` – der komplette Code
 // bleibt erhalten, es wird nichts gelöscht. Achtung: Die KI-Limits werden serverseitig

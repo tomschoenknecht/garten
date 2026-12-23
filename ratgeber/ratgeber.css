@@ -107,3 +107,5 @@ th { color: var(--accent); font-weight: 700; }
 /* Fußzeile */
 footer { border-top: 1px solid var(--border); padding: 22px clamp(16px, 4vw, 40px); text-align: center; }
 footer, footer a { font-size: 13px; color: var(--muted); }
+
+footer a[href$="widerrufen/"] { text-decoration: underline; }
