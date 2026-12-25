@@ -373,33 +373,6 @@ body{
 .footnote-legal a{color:var(--muted);text-decoration:none;border-bottom:1px solid var(--line)}
 .footnote-legal a:hover{color:var(--moss-d);border-bottom-color:var(--moss-l)}
 .footnote-sep{margin:0 8px;color:var(--line)}
-/* ── Rechtliches-Overlay (Impressum / Datenschutz) ── */
-.legal-overlay{position:fixed;inset:0;z-index:120;background:rgba(40,50,25,.32);
-  opacity:0;pointer-events:none;transition:opacity .25s;display:flex;justify-content:center;align-items:flex-start;overflow-y:auto;padding:40px 16px;
-  padding-top:max(40px, env(safe-area-inset-top));padding-bottom:max(40px, env(safe-area-inset-bottom))}
-.legal-overlay.show{opacity:1;pointer-events:auto}
-.legal-card{background:var(--cream);border-radius:var(--radius);box-shadow:var(--shadow-lg);
-  max-width:680px;width:100%;margin:auto;transform:translateY(12px);transition:transform .25s}
-.legal-overlay.show .legal-card{transform:translateY(0)}
-.legal-head{position:sticky;top:0;background:var(--cream);display:flex;justify-content:space-between;align-items:center;
-  padding:18px 22px;border-bottom:1px solid var(--line);border-radius:var(--radius) var(--radius) 0 0;z-index:1}
-.legal-head h3{font-family:Georgia,serif;font-size:19px;color:var(--moss-d);margin:0}
-.legal-close{background:none;border:none;font-size:24px;color:var(--muted);cursor:pointer;
-  width:40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:8px;transition:all .15s}
-.legal-close:hover{background:var(--sand-d);color:var(--text)}
-.legal-body{padding:8px 22px 28px;font-size:14px;line-height:1.65;color:var(--text)}
-.legal-body h4{font-family:Georgia,serif;font-size:17px;color:var(--moss-d);margin:26px 0 8px}
-.legal-body h5{font-size:13.5px;font-weight:700;color:var(--text);margin:18px 0 4px}
-.legal-body p{margin:0 0 10px}
-.legal-body ul{margin:0 0 12px;padding-left:20px}
-.legal-body li{margin-bottom:5px}
-.legal-body a{color:var(--moss-d)}
-.legal-hint{background:#f4f8ee;border-left:3px solid var(--moss-l);border-radius:0 8px 8px 0;padding:10px 14px;font-size:12.5px;color:var(--moss-d);margin:14px 0}
-.legal-nav{display:flex;gap:8px;margin-bottom:6px}
-.legal-nav button{flex:1;padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--cream);
-  font-family:inherit;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;transition:all .15s}
-.legal-nav button.active{background:var(--moss);color:#fff;border-color:var(--moss)}
-.legal-stand{font-size:12px;color:var(--muted);font-style:italic;margin-top:18px}
 
 /* ════ BEET-DETAIL (Overlay) ════ */
 .detail{position:fixed;inset:0;z-index:80;background:var(--sand);overflow-y:auto;display:none}
@@ -1045,6 +1018,11 @@ body{
     <div class="wz-skip">
       <button onclick="wzUeberspringen()">Ich richte meinen Garten lieber selbst ein →</button>
     </div>
+    <div class="footnote footnote-legal">
+      <a href="/impressum/" target="_blank" rel="noopener">Impressum</a>
+      <span class="footnote-sep">·</span>
+      <a href="/datenschutz/" target="_blank" rel="noopener">Datenschutz</a>
+    </div>
   </div>
 </div>
 
@@ -1155,109 +1133,6 @@ body{
   </div>
 </div>
 
-<!-- RECHTLICHES (Impressum / Datenschutz) -->
-<div class="legal-overlay" id="legalOverlay">
-  <div class="legal-card">
-    <div class="legal-head">
-      <h3 id="legalTitel">Impressum</h3>
-      <button class="legal-close" onclick="schliessLegal()" title="Schließen">✕</button>
-    </div>
-    <div class="legal-body">
-      <div class="legal-nav">
-        <button id="legalTabImpressum" class="active" onclick="legalWechsle('impressum')">Impressum</button>
-        <button id="legalTabDatenschutz" onclick="legalWechsle('datenschutz')">Datenschutz</button>
-      </div>
-
-      <!-- IMPRESSUM -->
-      <div id="legalImpressum">
-        <h4>Impressum</h4>
-        <p>Angaben gemäß § 5 Digitale-Dienste-Gesetz (DDG):</p>
-
-        <h5>Anbieter</h5>
-        <p>
-          Tom Schönknecht<br>
-          Missionsstr. 1B<br>
-          42285 Wuppertal<br>
-          Deutschland
-        </p>
-
-        <h5>Kontakt</h5>
-        <p>
-          Telefon: 0179 6779851<br>E-Mail: tom.schoenknecht@googlemail.com
-        </p>
-
-        <h5>Umsatzsteuer</h5>
-        <p>Als Kleinunternehmer im Sinne von § 19 Abs. 1 UStG wird keine Umsatzsteuer berechnet und daher nicht ausgewiesen.</p>
-
-        <h5>Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV</h5>
-        <p>Tom Schönknecht (Anschrift wie oben)</p>
-
-        <h5>Haftung für Inhalte und Links</h5>
-        <p>Die Inhalte dieser Anwendung wurden mit Sorgfalt erstellt. Für die Richtigkeit, Vollständigkeit und Aktualität wird jedoch keine Gewähr übernommen. Pflegehinweise und Empfehlungen ersetzen keine fachkundige Beratung. Für Inhalte externer Links sind ausschließlich deren Betreiber verantwortlich.</p>
-
-        <h5>EU-Streitschlichtung</h5>
-        <p>Zur Teilnahme an einem Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle sind wir nicht verpflichtet und nicht bereit.</p>
-      </div>
-
-      <!-- DATENSCHUTZ -->
-      <div id="legalDatenschutz" style="display:none">
-        <h4>Datenschutzerklärung</h4>
-
-        <h5>1. Verantwortlicher</h5>
-        <p>Verantwortlich für die Datenverarbeitung in dieser Anwendung ist:<br>
-          Tom Schönknecht (Anschrift im Impressum),
-          E-Mail: tom.schoenknecht@googlemail.com.</p>
-
-        <h5>2. Grundsatz: Deine Daten bleiben überwiegend auf deinem Gerät</h5>
-        <p>Diese Anwendung speichert deine Gartendaten (Beete, Pflanzungen, Notizen, Einstellungen) standardmäßig <strong>lokal in deinem Browser</strong> (Local Storage). Diese Daten werden nicht an uns übertragen, solange du keine Cloud-Funktion nutzt. Es werden keine Tracking-Cookies und keine Analyse-Dienste eingesetzt.</p>
-
-        <h5>3. Hosting (GitHub Pages)</h5>
-        <p>Die Anwendung wird über GitHub Pages bereitgestellt (GitHub, Inc., USA, ein Unternehmen von Microsoft). Beim Aufruf verarbeitet GitHub technisch notwendige Server-Logdaten, insbesondere die IP-Adresse, Datum und Uhrzeit des Zugriffs sowie den verwendeten Browser. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse an einer sicheren, stabilen Bereitstellung). Es findet eine Übermittlung in die USA statt, abgesichert über die Standardvertragsklauseln bzw. das EU-US Data Privacy Framework.</p>
-
-        <h5>4. Nutzerkonto und Cloud-Synchronisierung (optional)</h5>
-        <p>Wenn du dich anmeldest, um deinen Garten geräteübergreifend zu synchronisieren, verarbeiten wir:</p>
-        <ul>
-          <li><strong>E-Mail-Adresse</strong> – für die Anmeldung per Magic-Link (passwortlos).</li>
-          <li><strong>Gartendaten und hochgeladene Fotos</strong> – um sie geräteübergreifend verfügbar zu machen.</li>
-        </ul>
-        <p>Diese Daten werden bei unserem Auftragsverarbeiter <strong>Supabase</strong> in einem Rechenzentrum innerhalb der <strong>Europäischen Union</strong> gespeichert. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO (Bereitstellung der von dir angeforderten Sync-Funktion) bzw. Art. 6 Abs. 1 lit. a DSGVO (Einwilligung). Die Daten werden gespeichert, bis du dein Konto bzw. die Inhalte löschst.</p>
-
-        <p><strong>Gartentipps per E-Mail (optional).</strong> Wenn du im Kontomenü „Gartentipps per E-Mail“ einschaltest, schicken wir dir etwa einmal im Monat Gartentipps und Neuigkeiten zu Hortini an die E-Mail-Adresse deines Kontos. Dazu speichern wir deine Einwilligung mit Zeitpunkt und Wortlaut in deinem Konto bei Supabase. Rechtsgrundlage ist Art. 6 Abs. 1 lit. a DSGVO. Du kannst die Einwilligung jederzeit mit Wirkung für die Zukunft widerrufen, im Kontomenü oder über den Link in jeder Mail.</p>
-        <p><strong>E-Mail-Versand.</strong> Gartentipps und Bestätigungen, etwa einer Kündigung, verschicken wir über den Dienst <strong>Resend</strong> (Resend, Inc., USA) als Auftragsverarbeiter, mit Versand über ein Rechenzentrum in Irland. Dabei werden deine E-Mail-Adresse und der Inhalt der Mail verarbeitet. Soweit dabei Daten in die USA gelangen, geschieht das auf Grundlage der EU-Standardvertragsklauseln.</p>
-
-        <h5>5. KI-Funktionen (optional)</h5>
-        <p>Die Anwendung bietet optionale KI-gestützte Funktionen: die Analyse deiner Beetfotos, die Auswertung deines Wachstumsverlaufs, das Ablesen von pH-Teststreifen, Vorschläge zur Saisonplanung sowie den Beet-Chat. Diese Funktionen laufen nur, wenn du sie <strong>aktiv auslöst</strong>, und setzen eine Anmeldung voraus.</p>
-        <p>Dabei werden das betreffende <strong>Foto bzw. deine Chat-Nachricht sowie ein kurzer Kontext zu deinem Beet</strong> (z. B. Pflanzenart, Wachstumsphase, Standort, Bodenprofil, Wetterlage, deine Notizen) über unseren Server bei Supabase (EU) an <strong>Anthropic, PBC (USA)</strong> übermittelt und dort verarbeitet. Es findet eine Übermittlung in die USA statt. Rechtsgrundlage ist Art. 6 Abs. 1 lit. a DSGVO (deine Einwilligung durch aktives Auslösen der Funktion). Nach den Angaben von Anthropic werden über die Schnittstelle übermittelte Inhalte nicht zum Training der Modelle verwendet. Details siehe Datenschutzhinweise von Anthropic: <a href="https://www.anthropic.com/legal/privacy" target="_blank" rel="noopener">anthropic.com/legal/privacy</a>.</p>
-
-        <h5>6. Wetterdaten (Open-Meteo)</h5>
-        <p>Damit die Anwendung dir Gieß- und Pflegehinweise passend zum Wetter geben kann, ruft sie Wetterdaten für deinen Garten-Standort ab. Dazu werden der von dir angegebene <strong>Ortsname</strong> und die daraus ermittelten <strong>Koordinaten</strong> sowie deine IP-Adresse an <strong>Open-Meteo</strong> (open-meteo.com, Betreiber: Open-Meteo, Zürich/Schweiz) übermittelt. Es werden keine Konto- oder Gartendaten übertragen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse an standortgerechten Pflegehinweisen). Hast du keinen Ort hinterlegt, findet kein Abruf statt. Details: <a href="https://open-meteo.com/en/terms" target="_blank" rel="noopener">open-meteo.com/en/terms</a>.</p>
-
-        <h5>7. Eingebundene Inhalte Dritter</h5>
-        <p>Zur Darstellung wird eine externe Ressource geladen, wobei deine IP-Adresse an den Anbieter übermittelt wird:</p>
-        <ul>
-          <li><strong>CDN</strong> – die Programmbibliothek für die Cloud-Anbindung (jsDelivr).</li>
-        </ul>
-        <p>Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse an einer funktionsfähigen, ansprechenden Darstellung).</p>
-
-        <h5>8. Deine Rechte</h5>
-        <p>Dir stehen jederzeit die Rechte auf Auskunft (Art. 15), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18), Datenübertragbarkeit (Art. 20) sowie Widerspruch (Art. 21) zu. Eine erteilte Einwilligung kannst du jederzeit mit Wirkung für die Zukunft widerrufen. Zudem hast du ein Beschwerderecht bei einer Datenschutz-Aufsichtsbehörde. Lokal gespeicherte Daten kannst du selbst löschen, indem du die Websitedaten in deinem Browser entfernst.</p>
-
-        <h5>9. Abonnement und Zahlungsabwicklung (Stripe)</h5>
-        <p>Für kostenpflichtige Abonnements nutzen wir den Zahlungsdienstleister <strong>Stripe, Inc.</strong> (USA). Bei einem Kauf werden Name, E-Mail-Adresse und Zahlungsdaten an Stripe übermittelt und dort gespeichert. Die Übermittlung in die USA erfolgt auf Grundlage der EU-Standardvertragsklauseln. Stripe verarbeitet keine Gartendaten. Rechtsgrundlage der Verarbeitung ist Art. 6 Abs. 1 lit. b DSGVO (Vertragserfüllung). Weitere Informationen: <a href="https://stripe.com/de/privacy" target="_blank" rel="noopener">stripe.com/de/privacy</a>.</p>
-        <p>Für das Abo-Management (Planwechsel, Zahlungsdaten) steht dir das Stripe Customer Portal zur Verfügung, erreichbar über „Abo verwalten“ im Benutzermenü. Kündigen kannst du jederzeit ohne Anmeldung unter <a href="/kuendigen/">hortini.de/kuendigen</a> oder in der App über „Abo verwalten“. Bei einer Kündigung über die Website speichern wir Name, E-Mail-Adresse, Art und Zeitpunkt der Kündigung, um sie auszuführen und dir zu bestätigen (Art. 6 Abs. 1 lit. b und c DSGVO). Die Angaben werden nach Ablauf der gesetzlichen Aufbewahrungsfristen gelöscht. Für den Widerruf über hortini.de/widerrufen speichern wir Name, E-Mail-Adresse, Vertrag und Zeitpunkt zu denselben Zwecken. Nach einem Kauf oder Planwechsel schicken wir dir eine Vertragsbestätigung per E-Mail.</p>
-
-        <h5>10. Widerrufsrecht (digitale Inhalte)</h5>
-        <p>Als Verbraucher hast du bei einem Abo ein Widerrufsrecht von 14 Tagen. Die vollständige Belehrung mit Muster-Formular steht unter <a href="/widerruf/">hortini.de/widerruf</a>.</p>
-
-        <h5>11. Kontakt in Datenschutzfragen</h5>
-        <p>Bei Fragen zum Datenschutz wende dich an: tom.schoenknecht@googlemail.com.</p>
-      </div>
-
-      <div class="legal-stand">Stand: Dezember 2026</div>
-    </div>
-  </div>
-</div>
-
 <!-- START -->
 <div class="page active" id="page-start">
   <div class="hero">
@@ -1275,9 +1150,9 @@ body{
     <div id="todoWrap"></div>
     <div class="footnote">Stand: <span id="stamp"></span> · Daten lokal im Browser gespeichert</div>
     <div class="footnote footnote-legal">
-      <a href="#" onclick="oeffneLegal('impressum');return false">Impressum</a>
+      <a href="/impressum/" target="_blank" rel="noopener">Impressum</a>
       <span class="footnote-sep">·</span>
-      <a href="#" onclick="oeffneLegal('datenschutz');return false">Datenschutz</a>
+      <a href="/datenschutz/" target="_blank" rel="noopener">Datenschutz</a>
       <span class="footnote-sep">·</span>
       <a href="/agb/" target="_blank" rel="noopener">AGB</a>
       <span class="footnote-sep">·</span>
@@ -6367,31 +6242,6 @@ async function loginCodePruefen(){
   zeigeMsg('Angemeldet.', 'var(--moss)');
 }
 function zeigeMsg(t,c){ const m=document.getElementById('loginMsg'); m.style.display='block'; m.style.color=c; m.textContent=t; }
-
-/* ── Rechtliches-Overlay (Impressum / Datenschutz) ── */
-function oeffneLegal(abschnitt){
-  legalWechsle(abschnitt || 'impressum');
-  document.getElementById('legalOverlay').classList.add('show');
-}
-function schliessLegal(){
-  document.getElementById('legalOverlay').classList.remove('show');
-}
-function legalWechsle(abschnitt){
-  const istImp = abschnitt !== 'datenschutz';
-  document.getElementById('legalImpressum').style.display   = istImp ? '' : 'none';
-  document.getElementById('legalDatenschutz').style.display = istImp ? 'none' : '';
-  document.getElementById('legalTabImpressum').classList.toggle('active', istImp);
-  document.getElementById('legalTabDatenschutz').classList.toggle('active', !istImp);
-  document.getElementById('legalTitel').textContent = istImp ? 'Impressum' : 'Datenschutz';
-  document.querySelector('#legalOverlay .legal-body').scrollTop = 0;
-}
-// Schließen per Klick auf den Hintergrund oder Escape
-document.getElementById('legalOverlay').addEventListener('click', e => {
-  if(e.target.id === 'legalOverlay') schliessLegal();
-});
-document.addEventListener('keydown', e => {
-  if(e.key === 'Escape' && document.getElementById('legalOverlay').classList.contains('show')) schliessLegal();
-});
 
 /* ════════════════════════════════════════════════════════
    BEET-CHAT
